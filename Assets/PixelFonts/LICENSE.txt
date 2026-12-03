@@ -1,0 +1,20 @@
+LICENSE - Pixel Fonts
+Copyright (c) 2026 CrazyBurgerPacks
+
+Patty Pixel, Pickle Pixel and Bun Pixel are free for personal and commercial use.
+
+You may:
+- use the fonts in any number of personal or commercial games, apps, websites, videos, streams,
+  artwork, logos and printed products
+- embed the font files (TTF or BMFont) in your games and apps, including web games, even if a
+  player could dig the files out of the build
+- edit or extend the fonts for your own projects (your edited versions follow these same rules)
+- credit is appreciated but not required ("Pixel Fonts by CrazyBurgerPacks")
+
+You may not:
+- sell, redistribute or share the font files themselves, as they are or modified, on their own
+  or as part of a font collection, asset pack, template or marketplace listing
+- claim the fonts as your own original design
+
+This pack contains content generated with AI assistance (the glyphs were drawn as pixel grids and
+converted into fonts by Python code, all made with an AI assistant).
