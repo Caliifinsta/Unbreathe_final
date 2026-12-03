@@ -35,6 +35,7 @@ namespace Unbreathe.UI
 
         private int currentPage = 0;
         private bool isOpen = false;
+        private int openedFrame = -1;
         private Action onClosedCallback;
 
         private readonly string[] pageTitles = new string[]
@@ -45,18 +46,18 @@ namespace Unbreathe.UI
 
         private readonly string[] pageContents = new string[]
         {
-            // Página 1: Historia
-            "La ciudad quedó en silencio de golpe. Dejé de responder mensajes, evité mirar atrás y terminé atrapada aquí...\n\nSi estás leyendo esto, no te dejes vencer por la niebla. No estás tan sola como crees.",
+            // Página 1
+            "No sé cuándo empezó todo esto. Al principio decía que estaba cansada, que mañana respondería los mensajes o que después tendría tiempo para los demás.",
 
-            // Página 2: Cómo jugar
-            "Explora la calle y busca los recuerdos ocultos.\n\nCada recuerdo que recuperes devolverá claridad a tu mente y alejará las sombras. Completa tu álbum para encontrar la salida."
+            // Página 2
+            "Pero los días pasaron y cada vez me costaba más salir, hablar y explicar lo que sentía. No quería preocupar a nadie. Así que simplemente dejé de contestar."
         };
 
         public bool IsOpen => isOpen;
 
         private void Awake()
         {
-            if (panelRoot != null)
+            if (!isOpen && panelRoot != null)
             {
                 panelRoot.SetActive(false);
             }
@@ -75,6 +76,9 @@ namespace Unbreathe.UI
         private void Update()
         {
             if (!isOpen) return;
+
+            // Evitar consumir la misma pulsación de 'E' con la que se abrió la libreta
+            if (Time.frameCount <= openedFrame) return;
 
             // Detección de teclas compatibles con New Input System y Legacy
             bool advancePressed = false;
@@ -118,9 +122,16 @@ namespace Unbreathe.UI
             onClosedCallback = onClose;
             currentPage = 0;
             isOpen = true;
+            openedFrame = Time.frameCount;
 
             if (panelRoot != null)
             {
+                // Asegurar que el Canvas padre también esté activo
+                Transform parentCanvas = panelRoot.transform.parent;
+                if (parentCanvas != null && !parentCanvas.gameObject.activeSelf)
+                {
+                    parentCanvas.gameObject.SetActive(true);
+                }
                 panelRoot.SetActive(true);
             }
 

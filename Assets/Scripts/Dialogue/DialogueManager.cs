@@ -52,18 +52,6 @@ namespace Unbreathe.Dialogue
         [Header("Audio Diegético Narrativo")]
         [SerializeField] private AudioSource narrativeAudioSource;
 
-        [Header("Prueba Rápida en Play Mode")]
-        [Tooltip("Permite lanzar el diálogo de prueba presionando la tecla T en Play Mode.")]
-        [SerializeField] private bool enableQuickTestKey = true;
-        [SerializeField] private DialogueLine[] quickTestLines = new DialogueLine[]
-        {
-            new DialogueLine("Karol", "¿Otra vez este silencio...? Todo parece detenido.", KarolExpression.Neutral),
-            new DialogueLine("Karol", "¡Espera! Ese brillo cerca de la banca no estaba antes.", KarolExpression.Sorprendida),
-            new DialogueLine("Karol", "No puedo quedarme quieta aquí, tengo que averiguar qué pasó.", KarolExpression.Enojada),
-            new DialogueLine("Karol", "Aunque... admito que esta niebla me da escalofríos.", KarolExpression.Triste),
-            new DialogueLine("Karol", "Respira, Karol. Un paso a la vez... seguro encuentras la salida.", KarolExpression.Feliz)
-        };
-
         private readonly Queue<DialogueLine> dialogueQueue = new Queue<DialogueLine>();
         private DialogueLine currentLine;
         private Action onDialogueComplete;
@@ -135,10 +123,6 @@ namespace Unbreathe.Dialogue
                 {
                     AdvanceDialogue();
                 }
-            }
-            else if (enableQuickTestKey && CheckQuickTestInput())
-            {
-                TestDialogue();
             }
         }
 
@@ -350,18 +334,6 @@ namespace Unbreathe.Dialogue
             }
         }
 
-        /// <summary>
-        /// Lanza el diálogo de prueba configurado en el Inspector (también ejecutable desde menú contextual).
-        /// </summary>
-        [ContextMenu("Probar Diálogo de Karol")]
-        public void TestDialogue()
-        {
-            if (quickTestLines != null && quickTestLines.Length > 0)
-            {
-                StartDialogue(quickTestLines);
-            }
-        }
-
         private void UpdateContinueIndicator()
         {
             if (continueIndicatorText == null) return;
@@ -394,15 +366,6 @@ namespace Unbreathe.Dialogue
             return UnityEngine.Input.GetKeyDown(KeyCode.Space) ||
                    UnityEngine.Input.GetKeyDown(KeyCode.E) ||
                    UnityEngine.Input.GetMouseButtonDown(0);
-#endif
-        }
-
-        private bool CheckQuickTestInput()
-        {
-#if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame;
-#else
-            return UnityEngine.Input.GetKeyDown(KeyCode.T);
 #endif
         }
 
