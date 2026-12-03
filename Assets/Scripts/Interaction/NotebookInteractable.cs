@@ -47,8 +47,8 @@ namespace Unbreathe.Interaction
         [SerializeField] private IntroCutsceneManager introCutsceneManager;
 
         [Header("Flujo Lineal (Post-Lectura)")]
-        [SerializeField] private PhotoMemoryInteractable photoMemoryTarget;
-        [SerializeField] private string nextObjectiveText = "Objetivo: Busca la fotografía cerca de la banca";
+        [SerializeField] private PhotoFragmentPickup[] photoFragments;
+        [SerializeField] private string nextObjectiveText = "Objetivo: Busca los fragmentos de la foto (0/3)";
         [SerializeField] private DialogueLine[] postReadLines = new DialogueLine[]
         {
             new DialogueLine("Karol", "¿Yo escribí esto?", KarolExpression.Sorprendida),
@@ -231,14 +231,20 @@ namespace Unbreathe.Interaction
                 sanityManager.RecoverSanity(sanityRecovery);
             }
 
-            // Primera lectura: desbloquear fotografía y lanzar las 2 líneas en DialogueManager
+            // Primera lectura: desbloquear los 3 fragmentos de foto y lanzar las 2 líneas en DialogueManager
             if (!hasCompletedFirstRead)
             {
                 hasCompletedFirstRead = true;
 
-                if (photoMemoryTarget != null)
+                if (photoFragments != null)
                 {
-                    photoMemoryTarget.Unlock();
+                    for (int i = 0; i < photoFragments.Length; i++)
+                    {
+                        if (photoFragments[i] != null)
+                        {
+                            photoFragments[i].Unlock();
+                        }
+                    }
                 }
 
                 if (dialogueManager == null)
@@ -270,7 +276,10 @@ namespace Unbreathe.Interaction
         {
             if (objectiveIndicator != null)
             {
-                Transform target = photoMemoryTarget != null ? photoMemoryTarget.transform : null;
+                PhotoFragmentPickup firstPending = PhotoFragmentPickup.GetNextPendingFragment();
+                Transform target = firstPending != null
+                    ? firstPending.transform
+                    : (photoFragments != null && photoFragments.Length > 0 && photoFragments[0] != null ? photoFragments[0].transform : null);
                 objectiveIndicator.SetObjective(target, nextObjectiveText);
             }
         }

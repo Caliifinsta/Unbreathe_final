@@ -220,6 +220,20 @@ namespace Unbreathe.Memories
         }
 
         /// <summary>
+        /// Registra un recuerdo como desbloqueado en el álbum sin disparar el flashback antiguo
+        /// (usado por MemoryStoryboardPlayer al completar Memoria01).
+        /// </summary>
+        public void UnlockMemorySilent(MemoryData data)
+        {
+            if (data == null) return;
+            if (!collectedMemoryIds.Contains(data.memoryId))
+            {
+                collectedMemoryIds.Add(data.memoryId);
+            }
+            UpdateAlbumDisplay();
+        }
+
+        /// <summary>
         /// Registra la recolección de un recuerdo en la calle y reproduce su flashback cinemático.
         /// </summary>
         public void CollectMemory(MemoryData data)
