@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using TMPro;
 using Unbreathe.Cutscenes;
 using Unbreathe.Dialogue;
@@ -34,7 +35,7 @@ namespace Unbreathe.Inventory
         public string title;
         public Sprite sprite;
         public bool isUnlocked;
-        public bool triggersStoryboardMemoria01;
+        public bool triggersStoryboard;
     }
 
     [Serializable]
@@ -57,18 +58,16 @@ namespace Unbreathe.Inventory
     }
 
     /// <summary>
-    /// Controlador de Inventario + Álbum de Recuerdos (libreta abierta de 2 páginas).
+    /// Controlador persistente (Singleton + DontDestroyOnLoad) de Inventario + Álbum de Recuerdos.
     /// Se abre/cierra con la tecla T (y cierra con Esc), pausando PlayerController3D y SanityManager,
-    /// y desbloqueando/mostrando el cursor del ratón para interactuar con objetos y Polaroids.
+    /// y desbloqueando/mostrando el cursor del ratón.
+    /// Suscrito a SceneManager.sceneLoaded para re-vincular automáticamente las referencias de cada escena.
     /// </summary>
     public class InventoryManager : MonoBehaviour
     {
         public static InventoryManager Instance { get; private set; }
 
-        [Header("Persistencia entre Escenas")]
-        [SerializeField] private bool persistAcrossScenes = false;
-
-        [Header("Canvas Principal (InventoryAlbumCanvas)")]
+        [Header("Canvas Principal (Hijo persistente de InventorySystem)")]
         [SerializeField] private GameObject inventoryRoot;
 
         [Header("Página Izquierda — Inventario (3x3)")]
@@ -88,22 +87,25 @@ namespace Unbreathe.Inventory
         [SerializeField] private GameObject toastRoot;
         [SerializeField] private TMP_Text toastText;
 
-        [Header("Referencias de Sistemas")]
-        [SerializeField] private PlayerController3D playerController;
-        [SerializeField] private SanityManager sanityManager;
-        [SerializeField] private DialogueManager dialogueManager;
-        [SerializeField] private IntroCutsceneManager introCutsceneManager;
-        [SerializeField] private NotebookPanelUI notebookPanel;
-        [SerializeField] private MemoryStoryboardPlayer storyboardPlayer;
-
-        [Header("Datos del Álbum Iniciales")]
+        [Header("Datos del Álbum Iniciales (Pág. 1: Escenario 1 | Pág. 2: Escenario 2)")]
         [SerializeField] private List<AlbumMemoryEntry> memories = new List<AlbumMemoryEntry>
         {
-            new AlbumMemoryEntry { memoryId = "fragmento_foto_1", title = "Fragmento 1/3", isUnlocked = false, triggersStoryboardMemoria01 = false },
-            new AlbumMemoryEntry { memoryId = "fragmento_foto_2", title = "Fragmento 2/3", isUnlocked = false, triggersStoryboardMemoria01 = false },
-            new AlbumMemoryEntry { memoryId = "fragmento_foto_3", title = "Fragmento 3/3", isUnlocked = false, triggersStoryboardMemoria01 = false },
-            new AlbumMemoryEntry { memoryId = "memoria_01", title = "Foto con amigos", isUnlocked = false, triggersStoryboardMemoria01 = true }
+            new AlbumMemoryEntry { memoryId = "fragmento_foto_1", title = "Fragmento 1/3", isUnlocked = false, triggersStoryboard = false },
+            new AlbumMemoryEntry { memoryId = "fragmento_foto_2", title = "Fragmento 2/3", isUnlocked = false, triggersStoryboard = false },
+            new AlbumMemoryEntry { memoryId = "fragmento_foto_3", title = "Fragmento 3/3", isUnlocked = false, triggersStoryboard = false },
+            new AlbumMemoryEntry { memoryId = "memoria_01", title = "Memoria 01: Amigos", isUnlocked = false, triggersStoryboard = true },
+            new AlbumMemoryEntry { memoryId = "foto_familiar", title = "Foto familiar", isUnlocked = false, triggersStoryboard = false },
+            new AlbumMemoryEntry { memoryId = "memoria_02", title = "Memoria 02: Aislamiento", isUnlocked = false, triggersStoryboard = true }
         };
+
+        // Referencias de la escena activa (se resuelven automáticamente en Awake y SceneManager.sceneLoaded)
+        private PlayerController3D playerController;
+        private SanityManager sanityManager;
+        private DialogueManager dialogueManager;
+        private IntroCutsceneManager introCutsceneManager;
+        private NotebookPanelUI notebookPanel;
+        private MemoryStoryboardPlayer storyboardPlayer;
+        private SimpleDocumentModalUI[] documentModals = Array.Empty<SimpleDocumentModalUI>();
 
         private readonly List<InventoryItemEntry> items = new List<InventoryItemEntry>();
         private int selectedItemIndex = -1;
@@ -116,19 +118,18 @@ namespace Unbreathe.Inventory
 
         private void Awake()
         {
-            if (Instance == null)
-            {
-                Instance = this;
-                if (persistAcrossScenes)
-                {
-                    DontDestroyOnLoad(gameObject);
-                }
-            }
-            else if (Instance != this)
+            if (Instance != null && Instance != this)
             {
                 Destroy(gameObject);
                 return;
             }
+
+            Instance = this;
+            if (transform.parent != null)
+            {
+                transform.SetParent(null);
+            }
+            DontDestroyOnLoad(gameObject);
 
             if (inventoryRoot != null)
             {
@@ -141,16 +142,60 @@ namespace Unbreathe.Inventory
             }
 
             BindSlotButtons();
-            ResolveReferences();
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            SceneManager.sceneLoaded += HandleSceneLoaded;
+
+            ResolveSceneReferences();
         }
 
         private void Start()
         {
-            ResolveReferences();
+            ResolveSceneReferences();
             RefreshUI();
         }
 
-        private void ResolveReferences()
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                SceneManager.sceneLoaded -= HandleSceneLoaded;
+                Instance = null;
+            }
+        }
+
+        private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            // Cerrar inventario al cambiar de escena para no quedar abierto durante transiciones
+            if (isOpen)
+            {
+                isOpen = false;
+                if (inventoryRoot != null) inventoryRoot.SetActive(false);
+            }
+
+            if (toastRoutine != null)
+            {
+                StopCoroutine(toastRoutine);
+                toastRoutine = null;
+            }
+            if (toastRoot != null) toastRoot.SetActive(false);
+
+            // Re-vincular automáticamente las referencias de la nueva escena
+            playerController = null;
+            sanityManager = null;
+            dialogueManager = null;
+            introCutsceneManager = null;
+            notebookPanel = null;
+            storyboardPlayer = null;
+            documentModals = Array.Empty<SimpleDocumentModalUI>();
+
+            ResolveSceneReferences();
+            RefreshUI();
+        }
+
+        /// <summary>
+        /// Busca y almacena en caché las referencias de la escena activa (cero Find en Update).
+        /// </summary>
+        public void ResolveSceneReferences()
         {
             if (playerController == null) playerController = FindFirstObjectByType<PlayerController3D>();
             if (sanityManager == null) sanityManager = FindFirstObjectByType<SanityManager>();
@@ -158,6 +203,7 @@ namespace Unbreathe.Inventory
             if (introCutsceneManager == null) introCutsceneManager = FindFirstObjectByType<IntroCutsceneManager>();
             if (notebookPanel == null) notebookPanel = FindFirstObjectByType<NotebookPanelUI>(FindObjectsInactive.Include);
             if (storyboardPlayer == null) storyboardPlayer = MemoryStoryboardPlayer.Instance ?? FindFirstObjectByType<MemoryStoryboardPlayer>(FindObjectsInactive.Include);
+            documentModals = FindObjectsByType<SimpleDocumentModalUI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         }
 
         private void BindSlotButtons()
@@ -224,6 +270,15 @@ namespace Unbreathe.Inventory
             if (dialogueManager != null && dialogueManager.IsDialogueActive) return false;
             if (notebookPanel != null && notebookPanel.IsOpen) return false;
             if (storyboardPlayer != null && storyboardPlayer.IsPlaying) return false;
+
+            if (documentModals != null)
+            {
+                for (int i = 0; i < documentModals.Length; i++)
+                {
+                    if (documentModals[i] != null && documentModals[i].IsOpen) return false;
+                }
+            }
+
             return true;
         }
 
@@ -231,7 +286,7 @@ namespace Unbreathe.Inventory
         {
             if (isOpen) return;
             isOpen = true;
-            ResolveReferences();
+            ResolveSceneReferences();
 
             if (playerController != null) playerController.enabled = false;
             if (sanityManager != null) sanityManager.SetAutoDecay(false);
@@ -253,10 +308,21 @@ namespace Unbreathe.Inventory
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
 
-            // Solo devolver control si no se acaba de abrir el storyboard u otro modal
             bool blocked = (storyboardPlayer != null && storyboardPlayer.IsPlaying) ||
                            (dialogueManager != null && dialogueManager.IsDialogueActive) ||
                            (notebookPanel != null && notebookPanel.IsOpen);
+
+            if (!blocked && documentModals != null)
+            {
+                for (int i = 0; i < documentModals.Length; i++)
+                {
+                    if (documentModals[i] != null && documentModals[i].IsOpen)
+                    {
+                        blocked = true;
+                        break;
+                    }
+                }
+            }
 
             if (!blocked)
             {
@@ -266,7 +332,8 @@ namespace Unbreathe.Inventory
         }
 
         /// <summary>
-        /// Agrega un objeto al inventario (3x3) si aún no existe.
+        /// Agrega un objeto al inventario o actualiza sus datos si el itemId ya existe
+        /// (ej. actualizar "telefono_apagado" a "Teléfono encendido — 1 mensaje sin leer").
         /// </summary>
         public void AddItem(string itemId, string itemName, string description, Sprite icon = null)
         {
@@ -276,10 +343,10 @@ namespace Unbreathe.Inventory
             {
                 if (items[i].itemId == itemId)
                 {
-                    // Actualizar datos por si se agregó ícono o texto mejorado
                     items[i].itemName = itemName;
                     items[i].description = description;
                     if (icon != null) items[i].icon = icon;
+                    selectedItemIndex = i;
                     RefreshUI();
                     return;
                 }
@@ -298,6 +365,18 @@ namespace Unbreathe.Inventory
         }
 
         /// <summary>
+        /// Comprueba si un objeto está registrado en el inventario.
+        /// </summary>
+        public bool HasItem(string itemId)
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i].itemId == itemId) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Desbloquea un fragmento o recuerdo completo en la página derecha del álbum.
         /// </summary>
         public void UnlockMemory(string memoryId, string title, Sprite sprite, bool playStoryboardOnClick = false)
@@ -313,7 +392,7 @@ namespace Unbreathe.Inventory
                     title = title,
                     sprite = sprite,
                     isUnlocked = true,
-                    triggersStoryboardMemoria01 = playStoryboardOnClick
+                    triggersStoryboard = playStoryboardOnClick
                 };
                 memories.Add(entry);
             }
@@ -322,14 +401,14 @@ namespace Unbreathe.Inventory
                 entry.isUnlocked = true;
                 if (!string.IsNullOrEmpty(title)) entry.title = title;
                 if (sprite != null) entry.sprite = sprite;
-                if (playStoryboardOnClick) entry.triggersStoryboardMemoria01 = true;
+                if (playStoryboardOnClick) entry.triggersStoryboard = true;
             }
 
             RefreshUI();
         }
 
         /// <summary>
-        /// Muestra una notificación temporal discreta en pantalla (ej. "Teléfono guardado en el inventario [T]").
+        /// Muestra una notificación temporal discreta en pantalla.
         /// </summary>
         public void ShowToast(string message, float duration = 3.2f)
         {
@@ -349,14 +428,7 @@ namespace Unbreathe.Inventory
 
         public void SelectItem(int index)
         {
-            if (index < 0 || index >= items.Count)
-            {
-                selectedItemIndex = -1;
-            }
-            else
-            {
-                selectedItemIndex = index;
-            }
+            selectedItemIndex = (index < 0 || index >= items.Count) ? -1 : index;
             RefreshLeftPage();
         }
 
@@ -365,7 +437,7 @@ namespace Unbreathe.Inventory
             if (selectedItemIndex < 0 || selectedItemIndex >= items.Count) return;
             var item = items[selectedItemIndex];
 
-            // Si es la libreta, permite volver a abrir sus páginas
+            // Releer la libreta si está en Primer plano
             if (item.itemId == "libreta_karol" && notebookPanel != null)
             {
                 CloseInventory();
@@ -376,6 +448,25 @@ namespace Unbreathe.Inventory
                     if (playerController != null) playerController.enabled = true;
                     if (sanityManager != null) sanityManager.SetAutoDecay(true);
                 });
+                return;
+            }
+
+            // Releer la carta si estamos en Segundo plano y existe LetterViewerPanel
+            if (item.itemId == "carta_sin_responder" && documentModals != null)
+            {
+                for (int i = 0; i < documentModals.Length; i++)
+                {
+                    if (documentModals[i] != null && documentModals[i].gameObject.name == "LetterViewerPanel")
+                    {
+                        var letterModal = documentModals[i];
+                        CloseInventory();
+                        letterModal.Open(() =>
+                        {
+                            if (playerController != null) playerController.enabled = true;
+                        });
+                        return;
+                    }
+                }
             }
         }
 
@@ -388,12 +479,24 @@ namespace Unbreathe.Inventory
             var mem = memories[memIndex];
             if (!mem.isUnlocked) return;
 
-            // Si Memoria01 está desbloqueada (o se hace clic en ella), reproducir el storyboard
-            bool memoria01Unlocked = memories.Exists(m => m.memoryId == "memoria_01" && m.isUnlocked);
-            if ((mem.triggersStoryboardMemoria01 || memoria01Unlocked) && storyboardPlayer != null)
+            ResolveSceneReferences();
+            if (storyboardPlayer == null) return;
+
+            string activeSceneName = SceneManager.GetActiveScene().name;
+            bool canReplayHere =
+                (mem.memoryId == "memoria_01" && activeSceneName == "Primer Plano") ||
+                (mem.memoryId.StartsWith("fragmento_foto_") && activeSceneName == "Primer Plano" && memories.Exists(m => m.memoryId == "memoria_01" && m.isUnlocked)) ||
+                (mem.memoryId == "memoria_02" && activeSceneName == "Segundo plano");
+
+            if (canReplayHere)
             {
                 CloseInventory();
-                storyboardPlayer.PlayMemoria01();
+                // Repetir el storyboard devolviendo simplemente el control al terminar
+                storyboardPlayer.PlayStoryboard(() =>
+                {
+                    if (playerController != null) playerController.enabled = true;
+                    if (sanityManager != null) sanityManager.SetAutoDecay(true);
+                });
             }
         }
 
@@ -476,7 +579,7 @@ namespace Unbreathe.Inventory
             else
             {
                 if (selectedItemNameText != null) selectedItemNameText.text = "SIN SELECCIÓN";
-                if (selectedItemDescText != null) selectedItemDescText.text = "Explora la calle para encontrar objetos y recuerdos.";
+                if (selectedItemDescText != null) selectedItemDescText.text = "Explora el entorno para encontrar objetos y recuerdos.";
             }
 
             if (leftFooterHintText != null)
@@ -487,19 +590,15 @@ namespace Unbreathe.Inventory
 
         private void RefreshRightPage()
         {
-            // Contar fragmentos desbloqueados (0/3)
-            int unlockedFragments = 0;
+            int unlockedTotal = 0;
             for (int i = 0; i < memories.Count; i++)
             {
-                if (memories[i].memoryId.StartsWith("fragmento_foto_") && memories[i].isUnlocked)
-                {
-                    unlockedFragments++;
-                }
+                if (memories[i].isUnlocked) unlockedTotal++;
             }
 
             if (albumHeaderText != null)
             {
-                albumHeaderText.text = $"ÁLBUM DE RECUERDOS ({unlockedFragments}/3)";
+                albumHeaderText.text = $"ÁLBUM DE RECUERDOS ({unlockedTotal}/{memories.Count})";
             }
 
             int slotsPerPage = Mathf.Max(1, polaroidSlots.Length);

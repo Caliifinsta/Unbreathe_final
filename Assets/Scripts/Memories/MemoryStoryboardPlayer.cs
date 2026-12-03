@@ -49,6 +49,7 @@ namespace Unbreathe.Memories
         };
 
         [Header("Transiciones")]
+        [SerializeField] private bool skipReconstructedPhoto = false;
         [SerializeField] private float photoRevealDuration = 2.6f;
         [SerializeField] private float fadeDuration = 0.45f;
         [SerializeField] private float subtleZoomMax = 1.045f;
@@ -73,8 +74,18 @@ namespace Unbreathe.Memories
 
         private bool isPlaying = false;
         private Coroutine playRoutine;
+        private Action onCustomCompleteCallback;
 
         public bool IsPlaying => isPlaying;
+
+        /// <summary>
+        /// Inicia la secuencia del storyboard con un callback opcional al terminar.
+        /// </summary>
+        public void PlayStoryboard(Action onComplete)
+        {
+            onCustomCompleteCallback = onComplete;
+            PlayMemoria01();
+        }
 
         private void Awake()
         {
@@ -143,44 +154,48 @@ namespace Unbreathe.Memories
                 rootCanvasGroup.blocksRaycasts = true;
             }
 
-            // Preparar foto reconstruida
-            if (reconstructedPhotoImage != null)
+            if (!skipReconstructedPhoto && reconstructedPhotoTexture != null)
             {
-                reconstructedPhotoImage.texture = reconstructedPhotoTexture;
-                reconstructedPhotoImage.gameObject.SetActive(reconstructedPhotoTexture != null);
-                reconstructedPhotoImage.transform.localScale = Vector3.one;
-            }
-            if (panelImage != null)
-            {
-                panelImage.gameObject.SetActive(false);
-            }
-            if (imageCanvasGroup != null) imageCanvasGroup.alpha = 1f;
-            if (captionText != null) captionText.text = "Fotografía reconstruida...";
-            if (pageIndicatorText != null) pageIndicatorText.text = "[Espacio / Clic] Ver recuerdo";
-
-            // Fade in general
-            yield return StartCoroutine(FadeCanvasGroup(rootCanvasGroup, 0f, 1f, fadeDuration));
-
-            // Esperar 1 frame para no consumir la tecla E del tercer fragmento
-            yield return null;
-
-            // Mostrar brevemente FotoAmigos completa (avanza con input o tras photoRevealDuration)
-            float photoTimer = 0f;
-            while (photoTimer < photoRevealDuration)
-            {
-                photoTimer += Time.deltaTime;
+                // Preparar foto reconstruida
                 if (reconstructedPhotoImage != null)
                 {
-                    float t = Mathf.Clamp01(photoTimer / photoRevealDuration);
-                    reconstructedPhotoImage.transform.localScale = Vector3.Lerp(Vector3.one, Vector3.one * 1.03f, t);
+                    reconstructedPhotoImage.texture = reconstructedPhotoTexture;
+                    reconstructedPhotoImage.gameObject.SetActive(true);
+                    reconstructedPhotoImage.transform.localScale = Vector3.one;
                 }
-                if (CheckAdvanceInput()) break;
+                if (panelImage != null) panelImage.gameObject.SetActive(false);
+                if (imageCanvasGroup != null) imageCanvasGroup.alpha = 1f;
+                if (captionText != null) captionText.text = "Fotografía reconstruida...";
+                if (pageIndicatorText != null) pageIndicatorText.text = "[Espacio / Clic] Ver recuerdo";
+
+                // Fade in general
+                yield return StartCoroutine(FadeCanvasGroup(rootCanvasGroup, 0f, 1f, fadeDuration));
+                yield return null;
+
+                float photoTimer = 0f;
+                while (photoTimer < photoRevealDuration)
+                {
+                    photoTimer += Time.deltaTime;
+                    if (reconstructedPhotoImage != null)
+                    {
+                        float t = Mathf.Clamp01(photoTimer / photoRevealDuration);
+                        reconstructedPhotoImage.transform.localScale = Vector3.Lerp(Vector3.one, Vector3.one * 1.03f, t);
+                    }
+                    if (CheckAdvanceInput()) break;
+                    yield return null;
+                }
+
+                yield return StartCoroutine(FadeCanvasGroup(imageCanvasGroup, 1f, 0f, fadeDuration * 0.7f));
+                if (reconstructedPhotoImage != null) reconstructedPhotoImage.gameObject.SetActive(false);
+            }
+            else
+            {
+                if (reconstructedPhotoImage != null) reconstructedPhotoImage.gameObject.SetActive(false);
+                if (imageCanvasGroup != null) imageCanvasGroup.alpha = 0f;
+                yield return StartCoroutine(FadeCanvasGroup(rootCanvasGroup, 0f, 1f, fadeDuration));
                 yield return null;
             }
 
-            // Transición hacia las viñetas de Memoria01
-            yield return StartCoroutine(FadeCanvasGroup(imageCanvasGroup, 1f, 0f, fadeDuration * 0.7f));
-            if (reconstructedPhotoImage != null) reconstructedPhotoImage.gameObject.SetActive(false);
             if (panelImage != null) panelImage.gameObject.SetActive(true);
 
             // 3. Recorrer las 6 viñetas (Panel 1 al Panel 6)
@@ -261,7 +276,16 @@ namespace Unbreathe.Memories
                 );
             }
 
-            // 6. Lanzar diálogo final en DialogueManager
+            // Si se pasó un callback personalizado (ej. Escenario 2), delegarle el cierre
+            if (onCustomCompleteCallback != null)
+            {
+                Action cb = onCustomCompleteCallback;
+                onCustomCompleteCallback = null;
+                cb.Invoke();
+                yield break;
+            }
+
+            // 6. Lanzar diálogo final en DialogueManager (Escenario 1)
             if (dialogueManager != null && finalDialogueLines != null && finalDialogueLines.Length > 0)
             {
                 dialogueManager.StartDialogue(finalDialogueLines, OnFinalDialogueCompleted);
