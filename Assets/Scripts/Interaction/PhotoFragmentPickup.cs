@@ -172,6 +172,7 @@ namespace Unbreathe.Interaction
             if (!isUnlocked || isCollected) return false;
             if (dialogueManager != null && dialogueManager.IsDialogueActive) return false;
             if (storyboardPlayer != null && storyboardPlayer.IsPlaying) return false;
+            if (Unbreathe.Inventory.InventoryManager.Instance != null && Unbreathe.Inventory.InventoryManager.Instance.IsOpen) return false;
             return true;
         }
 
@@ -200,6 +201,19 @@ namespace Unbreathe.Interaction
             if (sanityManager != null)
             {
                 sanityManager.RecoverSanity(sanityReward);
+            }
+
+            // Registrar fragmento en el Inventario/Álbum (página derecha)
+            if (Unbreathe.Inventory.InventoryManager.Instance != null)
+            {
+                var sr = GetComponentInChildren<SpriteRenderer>(true);
+                Sprite fragSprite = sr != null ? sr.sprite : null;
+                Unbreathe.Inventory.InventoryManager.Instance.UnlockMemory(
+                    $"fragmento_foto_{fragmentIndex}",
+                    $"Fragmento {fragmentIndex}/3",
+                    fragSprite,
+                    false
+                );
             }
 
             // Actualizar contador en el HUD

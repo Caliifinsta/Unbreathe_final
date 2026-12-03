@@ -168,6 +168,7 @@ namespace Unbreathe.Interaction
             if (isReading) return false;
             if (introCutsceneManager != null && !introCutsceneManager.IsCutsceneFinished) return false;
             if (dialogueManager != null && dialogueManager.IsDialogueActive) return false;
+            if (Unbreathe.Inventory.InventoryManager.Instance != null && Unbreathe.Inventory.InventoryManager.Instance.IsOpen) return false;
             return true;
         }
 
@@ -231,10 +232,20 @@ namespace Unbreathe.Interaction
                 sanityManager.RecoverSanity(sanityRecovery);
             }
 
-            // Primera lectura: desbloquear los 3 fragmentos de foto y lanzar las 2 líneas en DialogueManager
+            // Primera lectura: registrar libreta en inventario, desbloquear fragmentos y lanzar diálogo
             if (!hasCompletedFirstRead)
             {
                 hasCompletedFirstRead = true;
+
+                if (Unbreathe.Inventory.InventoryManager.Instance != null)
+                {
+                    Unbreathe.Inventory.InventoryManager.Instance.AddItem(
+                        "libreta_karol",
+                        "LIBRETA DE KAROL",
+                        "LIBRETA DE KAROL — Páginas escritas antes de que el silencio cubriera la calle. Guarda las pistas de lo que ocurrió.",
+                        null
+                    );
+                }
 
                 if (photoFragments != null)
                 {

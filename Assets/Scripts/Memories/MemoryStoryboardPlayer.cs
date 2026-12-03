@@ -243,10 +243,22 @@ namespace Unbreathe.Memories
                 sanityManager.RecoverSanity(sanityCompletionReward);
             }
 
-            // Registrar Memoria01 como desbloqueada en el álbum de recuerdos
+            // Registrar Memoria01 como desbloqueada en el álbum de recuerdos y en InventoryManager
             if (albumManager != null && memoria01Asset != null)
             {
                 albumManager.UnlockMemorySilent(memoria01Asset);
+            }
+            if (Unbreathe.Inventory.InventoryManager.Instance != null)
+            {
+                Sprite thumb = memoria01Asset != null && memoria01Asset.photo != null
+                    ? memoria01Asset.photo
+                    : (storyboardPanels != null && storyboardPanels.Length >= 5 ? storyboardPanels[4] : null);
+                Unbreathe.Inventory.InventoryManager.Instance.UnlockMemory(
+                    "memoria_01",
+                    "Foto con amigos",
+                    thumb,
+                    true
+                );
             }
 
             // 6. Lanzar diálogo final en DialogueManager
