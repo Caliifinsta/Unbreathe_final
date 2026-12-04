@@ -25,11 +25,13 @@ namespace Unbreathe.Cutscenes
         [SerializeField] private ObjectiveIndicator objectiveIndicator;
         [SerializeField] private PlayerController3D playerController;
         [SerializeField] private MemoryStoryboardPlayer storyboardPlayer;
+        [SerializeField] private FaintTransition faintTransition;
 
         [Header("Objetos Interactuables (Pasos 1, 2, 3)")]
         [SerializeField] private DepartmentInteractable fotoFamiliarInteractable;
         [SerializeField] private DepartmentInteractable cartaInteractable;
         [SerializeField] private DepartmentInteractable cargarCelularInteractable;
+        [SerializeField] private GameObject exitDoorBeacon;
         [SerializeField] private Transform exitObjectiveTarget;
 
         [Header("Visores Modales (Pasos 1, 2 y 3)")]
@@ -65,6 +67,7 @@ namespace Unbreathe.Cutscenes
             if (photoInspectPanel != null) photoInspectPanel.SetActive(false);
             if (cartaInteractable != null) cartaInteractable.gameObject.SetActive(false);
             if (cargarCelularInteractable != null) cargarCelularInteractable.gameObject.SetActive(false);
+            if (exitDoorBeacon != null) exitDoorBeacon.SetActive(false);
 
             StartCoroutine(BeginEntranceDialogueRoutine());
         }
@@ -75,6 +78,7 @@ namespace Unbreathe.Cutscenes
             if (objectiveIndicator == null) objectiveIndicator = FindFirstObjectByType<ObjectiveIndicator>(FindObjectsInactive.Include);
             if (playerController == null) playerController = FindFirstObjectByType<PlayerController3D>();
             if (storyboardPlayer == null) storyboardPlayer = MemoryStoryboardPlayer.Instance ?? FindFirstObjectByType<MemoryStoryboardPlayer>(FindObjectsInactive.Include);
+            if (faintTransition == null) faintTransition = FindFirstObjectByType<FaintTransition>(FindObjectsInactive.Include);
             if (directionalLight == null)
             {
                 var dl = GameObject.Find("Directional light");
@@ -207,6 +211,11 @@ namespace Unbreathe.Cutscenes
         {
             HidePhotoInspectPanel();
 
+            if (Unbreathe.Sanity.SanityManager.Instance != null)
+            {
+                Unbreathe.Sanity.SanityManager.Instance.RecoverSanity(20f);
+            }
+
             if (playerController != null)
             {
                 playerController.enabled = true;
@@ -225,12 +234,16 @@ namespace Unbreathe.Cutscenes
 
         /// <summary>
         /// Paso 2: Llamado al interactuar con Objeto_CartaDepartamento en bed1.
-        /// Abre el panel estilo hoja de papel (LetterViewerPanel).
+        /// Abre el panel estilo hoja de papel (LetterViewerPanel) con el texto de la carta.
         /// </summary>
         public void HandleLetterInteracted()
         {
             if (letterViewerPanel != null)
             {
+                letterViewerPanel.SetContent(
+                    "Para Karol,",
+                    "Karol, hace semanas que no respondes ni sales con nosotros. No sé si estás pasando por un mal momento, pero quiero que sepas que seguimos aquí. No tienes que esconderte cuando algo duele."
+                );
                 letterViewerPanel.Open(OnLetterClosed);
             }
             else
@@ -241,6 +254,11 @@ namespace Unbreathe.Cutscenes
 
         private void OnLetterClosed()
         {
+            if (Unbreathe.Sanity.SanityManager.Instance != null)
+            {
+                Unbreathe.Sanity.SanityManager.Instance.RecoverSanity(20f);
+            }
+
             if (InventoryManager.Instance != null)
             {
                 InventoryManager.Instance.AddItem(
@@ -308,6 +326,11 @@ namespace Unbreathe.Cutscenes
 
         private void OnPhoneMessagesClosed()
         {
+            if (Unbreathe.Sanity.SanityManager.Instance != null)
+            {
+                Unbreathe.Sanity.SanityManager.Instance.RecoverSanity(20f);
+            }
+
             // Paso 4: Disparar automáticamente el Storyboard de Memoria02 (6 paneles)
             if (storyboardPlayer != null)
             {
@@ -320,21 +343,60 @@ namespace Unbreathe.Cutscenes
         }
 
         /// <summary>
-        /// Cierre del Escenario 2: Transformación cálida del departamento y diálogo final.
+        /// Cierre del Escenario 2: Transformación cálida del departamento, desbloqueo visual de la salida,
+        /// muestra la Última página de la libreta y al cerrarla lanza el diálogo final + efecto de desmayo.
         /// </summary>
         public void OnMemoria02Completed()
         {
+            if (Unbreathe.Sanity.SanityManager.Instance != null)
+            {
+                Unbreathe.Sanity.SanityManager.Instance.RecoverSanity(20f);
+            }
+
             StartCoroutine(WarmUpApartmentLightingRoutine());
+
+            // Activar brillo / indicador de salida del cuarto
+            if (exitDoorBeacon != null)
+            {
+                exitDoorBeacon.SetActive(true);
+            }
+
+            if (objectiveIndicator != null)
+            {
+                objectiveIndicator.SetObjective(exitObjectiveTarget, "Objetivo: Sal del departamento");
+            }
+
+            const string finalPageText = "«Quizás no necesito tener todas las respuestas. Quizás solo necesito dejar de fingir que todo está bien.»";
 
             if (InventoryManager.Instance != null)
             {
                 InventoryManager.Instance.UnlockMemory("memoria_02", "Memoria 02: Aislamiento", memoria02ThumbSprite, true);
+                InventoryManager.Instance.AddItem(
+                    "ultima_pagina_libreta",
+                    "Última página de la libreta",
+                    finalPageText,
+                    null
+                );
             }
 
+            // Mostrar inmediatamente la Última página de la libreta reutilizando LetterViewerPanel
+            if (letterViewerPanel != null)
+            {
+                letterViewerPanel.SetContent("Última página de la libreta", finalPageText);
+                letterViewerPanel.Open(OnFinalNotebookPageClosed);
+            }
+            else
+            {
+                OnFinalNotebookPageClosed();
+            }
+        }
+
+        private void OnFinalNotebookPageClosed()
+        {
             DialogueLine[] finalLines = new DialogueLine[]
             {
                 new DialogueLine("Karol", "No puedo seguir escondiéndome.", KarolExpression.Neutral),
-                new DialogueLine("Karol", "Tengo que salir de aquí... necesito ir a la antigua estación del teleférico.", KarolExpression.Neutral)
+                new DialogueLine("Karol", "Tengo que salir de aquí.", KarolExpression.Neutral)
             };
 
             if (dialogueManager != null)
@@ -349,14 +411,15 @@ namespace Unbreathe.Cutscenes
 
         private void OnFinalDialogueCompleted()
         {
+            if (faintTransition != null)
+            {
+                faintTransition.TriggerFaint();
+                return;
+            }
+
             if (playerController != null)
             {
                 playerController.enabled = true;
-            }
-
-            if (objectiveIndicator != null)
-            {
-                objectiveIndicator.SetObjective(exitObjectiveTarget, "Objetivo: Sal hacia la antigua estación del teleférico");
             }
         }
 

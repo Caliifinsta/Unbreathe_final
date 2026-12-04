@@ -96,5 +96,16 @@ namespace Unbreathe.Sanity
                 RenderSettings.fogDensity = minDensity;
             }
         }
+
+        /// <summary>
+        /// Disipa por completo la niebla al alcanzar el desenlace esperanzador.
+        /// </summary>
+        public void ClearFogCompletely()
+        {
+            manageFog = false;
+            currentDensity = 0f;
+            RenderSettings.fogDensity = 0f;
+            RenderSettings.fog = false;
+        }
     }
 }

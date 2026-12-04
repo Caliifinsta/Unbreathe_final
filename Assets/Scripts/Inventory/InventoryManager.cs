@@ -95,7 +95,8 @@ namespace Unbreathe.Inventory
             new AlbumMemoryEntry { memoryId = "fragmento_foto_3", title = "Fragmento 3/3", isUnlocked = false, triggersStoryboard = false },
             new AlbumMemoryEntry { memoryId = "memoria_01", title = "Memoria 01: Amigos", isUnlocked = false, triggersStoryboard = true },
             new AlbumMemoryEntry { memoryId = "foto_familiar", title = "Foto familiar", isUnlocked = false, triggersStoryboard = false },
-            new AlbumMemoryEntry { memoryId = "memoria_02", title = "Memoria 02: Aislamiento", isUnlocked = false, triggersStoryboard = true }
+            new AlbumMemoryEntry { memoryId = "memoria_02", title = "Memoria 02: Aislamiento", isUnlocked = false, triggersStoryboard = true },
+            new AlbumMemoryEntry { memoryId = "memoria_03", title = "Memoria 03: Pedir ayuda", isUnlocked = false, triggersStoryboard = true }
         };
 
         // Referencias de la escena activa (se resuelven automáticamente en Awake y SceneManager.sceneLoaded)
@@ -486,7 +487,8 @@ namespace Unbreathe.Inventory
             bool canReplayHere =
                 (mem.memoryId == "memoria_01" && activeSceneName == "Primer Plano") ||
                 (mem.memoryId.StartsWith("fragmento_foto_") && activeSceneName == "Primer Plano" && memories.Exists(m => m.memoryId == "memoria_01" && m.isUnlocked)) ||
-                (mem.memoryId == "memoria_02" && activeSceneName == "Segundo plano");
+                (mem.memoryId == "memoria_02" && activeSceneName == "Segundo plano") ||
+                (mem.memoryId == "memoria_03" && activeSceneName == "Tercer Plano");
 
             if (canReplayHere)
             {

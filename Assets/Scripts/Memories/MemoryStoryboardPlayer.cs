@@ -79,6 +79,12 @@ namespace Unbreathe.Memories
         public bool IsPlaying => isPlaying;
 
         /// <summary>
+        /// Se invoca cada vez que el storyboard muestra un panel (índice 0-based y sprite).
+        /// Permite sincronizar la proyección 3D en el Screen del teatro.
+        /// </summary>
+        public event Action<int, Sprite> OnPanelDisplayed;
+
+        /// <summary>
         /// Inicia la secuencia del storyboard con un callback opcional al terminar.
         /// </summary>
         public void PlayStoryboard(Action onComplete)
@@ -202,9 +208,12 @@ namespace Unbreathe.Memories
             int totalPanels = storyboardPanels != null ? storyboardPanels.Length : 0;
             for (int i = 0; i < totalPanels; i++)
             {
+                Sprite currentSprite = storyboardPanels[i];
+                OnPanelDisplayed?.Invoke(i, currentSprite);
+
                 if (panelImage != null)
                 {
-                    panelImage.sprite = storyboardPanels[i];
+                    panelImage.sprite = currentSprite;
                     panelImage.preserveAspect = true;
                     panelImage.transform.localScale = Vector3.one;
                 }
@@ -252,6 +261,15 @@ namespace Unbreathe.Memories
             isPlaying = false;
             playRoutine = null;
 
+            // Si se pasó un callback personalizado (ej. Escenario 2 o 3), delegarle el cierre sin sobreescribir Memoria01
+            if (onCustomCompleteCallback != null)
+            {
+                Action cb = onCustomCompleteCallback;
+                onCustomCompleteCallback = null;
+                cb.Invoke();
+                yield break;
+            }
+
             // 5. Recompensa de cierre del Escenario 1
             if (sanityManager != null)
             {
@@ -274,15 +292,6 @@ namespace Unbreathe.Memories
                     thumb,
                     true
                 );
-            }
-
-            // Si se pasó un callback personalizado (ej. Escenario 2), delegarle el cierre
-            if (onCustomCompleteCallback != null)
-            {
-                Action cb = onCustomCompleteCallback;
-                onCustomCompleteCallback = null;
-                cb.Invoke();
-                yield break;
             }
 
             // 6. Lanzar diálogo final en DialogueManager (Escenario 1)

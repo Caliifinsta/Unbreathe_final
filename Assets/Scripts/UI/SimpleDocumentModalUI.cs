@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using TMPro;
 using Unbreathe.Physics;
 
 #if ENABLE_INPUT_SYSTEM
@@ -16,6 +17,8 @@ namespace Unbreathe.UI
     public class SimpleDocumentModalUI : MonoBehaviour
     {
         [SerializeField] private GameObject panelRoot;
+        [SerializeField] private TMP_Text titleText;
+        [SerializeField] private TMP_Text bodyText;
         [SerializeField] private PlayerController3D playerController;
 
         private bool isOpen = false;
@@ -23,6 +26,15 @@ namespace Unbreathe.UI
         private Action onClosedCallback;
 
         public bool IsOpen => isOpen;
+
+        /// <summary>
+        /// Actualiza el título y cuerpo antes de abrir el panel (permite reutilizar la hoja para la última página).
+        /// </summary>
+        public void SetContent(string title, string body)
+        {
+            if (titleText != null) titleText.text = title;
+            if (bodyText != null) bodyText.text = body;
+        }
 
         private void Awake()
         {
