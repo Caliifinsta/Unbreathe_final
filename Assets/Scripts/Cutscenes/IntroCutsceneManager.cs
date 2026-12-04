@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.UI;
 using TMPro;
+using Unbreathe.Dialogue;
 using Unbreathe.Physics;
 using Unbreathe.Sanity;
 
@@ -12,101 +12,84 @@ using UnityEngine.InputSystem;
 namespace Unbreathe.Cutscenes
 {
     /// <summary>
-    /// Gestiona la cinemática de apertura (Fase 1) en "Primer plano".
-    /// Karol despierta en la calle vacía. Controla el desvanecimiento de negro,
-    /// las barras cinematográficas (letterbox), el monólogo interior con efecto
-    /// máquina de escribir y devuelve el control al terminar o saltar.
+    /// Gestiona la cinemática de apertura en "Primer plano".
+    /// Muestra la frase de apertura sobre fondo negro (4s o Espacio),
+    /// realiza el fade-out hacia la calle y dispara el diálogo inicial en DialogueManager.
+    /// Al terminar, desvanece el letterbox, devuelve el control a Karol y activa el objetivo de la libreta.
     /// </summary>
     public class IntroCutsceneManager : MonoBehaviour
     {
         [Header("Referencias de Jugador y Sistemas")]
-        [Tooltip("Controlador de movimiento y cámara de Karol a desactivar durante la intro.")]
         [SerializeField] private PlayerController3D playerController;
-
-        [Tooltip("Gestor de cordura para pausar el decremento temporalmente.")]
         [SerializeField] private SanityManager sanityManager;
-
-        [Tooltip("Canvas del HUD de cordura para ocultarlo durante la cinemática.")]
         [SerializeField] private GameObject sanityHUDCanvas;
+        [SerializeField] private DialogueManager dialogueManager;
 
         [Header("Objetivos")]
-        [Tooltip("Indicador de objetivos para activar la libreta al terminar.")]
         [SerializeField] private Unbreathe.UI.ObjectiveIndicator objectiveIndicator;
         [SerializeField] private Transform initialObjectiveTarget;
-        [SerializeField] private string initialObjectiveText = "Objetivo: Revisa la libreta en la banca";
+        [SerializeField] private string initialObjectiveText = "Objetivo: Examina la libreta en la banca";
 
         [Header("Referencias de Interfaz Cinemática")]
-        [Tooltip("Panel negro de pantalla completa para el Fade In inicial.")]
+        [Tooltip("Panel negro de pantalla completa para la frase de apertura y el fade hacia la calle.")]
         [SerializeField] private CanvasGroup fadePanelGroup;
+
+        [Tooltip("Texto centrado de la frase de apertura sobre el fondo negro.")]
+        [SerializeField] private TMP_Text openingQuoteText;
 
         [Tooltip("Grupo que contiene las barras de cine superior e inferior.")]
         [SerializeField] private CanvasGroup letterboxGroup;
 
-        [Tooltip("Grupo que contiene los subtítulos y el texto de ayuda.")]
-        [SerializeField] private CanvasGroup subtitleGroup;
-
-        [Tooltip("Texto principal donde se reproduce el monólogo interior.")]
-        [SerializeField] private TMP_Text subtitleText;
-
-        [Tooltip("Texto secundario de ayuda [Espacio] Continuar | [Esc] Saltar.")]
-        [SerializeField] private TMP_Text skipPromptText;
-
         [Header("Configuración Cinemática")]
-        [Tooltip("Duración del Fade In lento desde negro al inicio (segundos).")]
+        [TextArea(2, 4)]
+        [SerializeField] private string openingQuote = "«A veces, el silencio no llega cuando no hay nadie alrededor. Llega cuando dejamos de escuchar a los demás.»";
+
+        [Tooltip("Segundos que permanece la frase de apertura en pantalla antes de avanzar automáticamente.")]
+        [SerializeField] private float openingQuoteDuration = 4.0f;
+
+        [Tooltip("Duración del Fade Out desde negro hacia la calle (segundos).")]
         [SerializeField] private float fadeDuration = 2.0f;
 
-        [Tooltip("Velocidad de escritura en segundos por caracter.")]
-        [SerializeField] private float typewriterSpeed = 0.035f;
+        [Tooltip("Duración del desvanecimiento final de las barras Letterbox.")]
+        [SerializeField] private float exitFadeDuration = 0.8f;
 
-        [Tooltip("Duración del desvanecimiento final de barras y subtítulos.")]
-        [SerializeField] private float exitFadeDuration = 1.0f;
-
-        [Header("Líneas de Monólogo")]
-        [TextArea(2, 4)]
-        [SerializeField] private string[] introLines = new string[]
+        [Header("Diálogo Inicial (DialogueManager)")]
+        [SerializeField] private DialogueLine[] introDialogueLines = new DialogueLine[]
         {
-            "¿Qué hora es...? No recuerdo cómo llegué hasta aquí.",
-            "Esta es mi calle... la tienda, las bancas, los edificios... todo sigue igual, pero no hay nadie.",
-            "Solo este silencio... como si el mundo se hubiera detenido.",
-            "Espera... hay algo sobre aquella banca. Debería acercarme a revisar."
+            new DialogueLine("Karol", "¿Otra vez este silencio...? Todo parece igual, pero no hay nadie.", KarolExpression.Neutral),
+            new DialogueLine("Karol", "Espera... hay una libreta sobre aquella banca. Debería revisarla.", KarolExpression.Sorprendida)
         };
 
-        private bool isTyping = false;
         private bool isCutsceneFinished = false;
+        private bool waitingForDialogue = false;
         private Coroutine cutsceneRoutine;
 
-        public bool IsTyping => isTyping;
         public bool IsCutsceneFinished => isCutsceneFinished;
 
         private void Awake()
         {
             ResolveReferences();
 
-            // Preparar estado inicial de la cinemática
             if (fadePanelGroup != null)
             {
+                fadePanelGroup.gameObject.SetActive(true);
                 fadePanelGroup.alpha = 1f;
                 fadePanelGroup.blocksRaycasts = true;
             }
 
+            if (openingQuoteText != null)
+            {
+                openingQuoteText.text = openingQuote;
+                openingQuoteText.gameObject.SetActive(true);
+            }
+
             if (letterboxGroup != null)
             {
+                letterboxGroup.gameObject.SetActive(true);
                 letterboxGroup.alpha = 1f;
                 letterboxGroup.blocksRaycasts = false;
             }
 
-            if (subtitleGroup != null)
-            {
-                subtitleGroup.alpha = 1f;
-                subtitleGroup.blocksRaycasts = false;
-            }
-
-            if (subtitleText != null)
-            {
-                subtitleText.text = "";
-            }
-
-            // Ocultar barra de cordura y pausar decremento
             if (sanityHUDCanvas != null)
             {
                 sanityHUDCanvas.SetActive(false);
@@ -117,7 +100,6 @@ namespace Unbreathe.Cutscenes
                 sanityManager.SetAutoDecay(false);
             }
 
-            // Bloquear control del jugador
             if (playerController != null)
             {
                 playerController.enabled = false;
@@ -126,6 +108,7 @@ namespace Unbreathe.Cutscenes
 
         private void Start()
         {
+            ResolveReferences();
             cutsceneRoutine = StartCoroutine(PlayCutscene());
         }
 
@@ -153,6 +136,15 @@ namespace Unbreathe.Cutscenes
                 sanityHUDCanvas = GameObject.Find("SanityHUD");
             }
 
+            if (dialogueManager == null)
+            {
+                dialogueManager = DialogueManager.Instance;
+                if (dialogueManager == null)
+                {
+                    dialogueManager = FindFirstObjectByType<DialogueManager>();
+                }
+            }
+
             if (objectiveIndicator == null)
             {
                 objectiveIndicator = FindFirstObjectByType<Unbreathe.UI.ObjectiveIndicator>();
@@ -169,7 +161,6 @@ namespace Unbreathe.Cutscenes
         {
             if (isCutsceneFinished) return;
 
-            // Detección de salto de cinemática con tecla Escape
             if (CheckSkipInput())
             {
                 SkipCutscene();
@@ -181,43 +172,42 @@ namespace Unbreathe.Cutscenes
 #if ENABLE_INPUT_SYSTEM
             if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) return true;
             if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) return true;
-#endif
-            try
-            {
-                if (UnityEngine.Input.GetKeyDown(KeyCode.Space) || UnityEngine.Input.GetMouseButtonDown(0)) return true;
-            }
-            catch
-            {
-                // Silenciar excepciones si el modo legacy no está habilitado
-            }
-
             return false;
+#else
+            return UnityEngine.Input.GetKeyDown(KeyCode.Space) || UnityEngine.Input.GetMouseButtonDown(0);
+#endif
         }
 
         private bool CheckSkipInput()
         {
 #if ENABLE_INPUT_SYSTEM
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) return true;
+            return Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+#else
+            return UnityEngine.Input.GetKeyDown(KeyCode.Escape);
 #endif
-            try
-            {
-                if (UnityEngine.Input.GetKeyDown(KeyCode.Escape)) return true;
-            }
-            catch
-            {
-                // Silenciar excepciones si el modo legacy no está habilitado
-            }
-
-            return false;
         }
 
         private IEnumerator PlayCutscene()
         {
-            // 1. Fade Out lento desde negro hacia la calle mientras Karol despierta
-            yield return new WaitForSeconds(0.2f);
+            // 1. Pantalla negra con frase de apertura centrada (avanza con Espacio o tras 4 segundos)
+            yield return null; // Evita leer inputs residuales del frame 0
 
+            float quoteElapsed = 0f;
+            while (quoteElapsed < openingQuoteDuration && !isCutsceneFinished)
+            {
+                if (CheckAdvanceInput())
+                {
+                    break;
+                }
+                quoteElapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            if (isCutsceneFinished) yield break;
+
+            // 2. Fade Out suave desde negro hacia la calle mostrando a Karol
             float elapsed = 0f;
-            while (elapsed < fadeDuration)
+            while (elapsed < fadeDuration && !isCutsceneFinished)
             {
                 elapsed += Time.deltaTime;
                 if (fadePanelGroup != null)
@@ -231,63 +221,52 @@ namespace Unbreathe.Cutscenes
             {
                 fadePanelGroup.alpha = 0f;
                 fadePanelGroup.blocksRaycasts = false;
+                fadePanelGroup.gameObject.SetActive(false);
             }
 
-            yield return new WaitForSeconds(0.5f);
+            if (isCutsceneFinished) yield break;
 
-            // 2. Ciclo de subtítulos con efecto máquina de escribir
-            for (int i = 0; i < introLines.Length; i++)
+            // 3. Lanzar diálogo inicial usando el nuevo DialogueManager
+            if (dialogueManager != null && introDialogueLines != null && introDialogueLines.Length > 0)
             {
-                if (isCutsceneFinished) yield break;
-
-                string fullText = introLines[i];
-                yield return StartCoroutine(TypewriterRoutine(fullText));
-
-                // Esperar a que el jugador pulse Espacio o Clic para continuar
-                while (!CheckAdvanceInput() && !isCutsceneFinished)
-                {
-                    yield return null;
-                }
-
-                yield return null; // Esperar un frame para evitar lecturas dobles
+                waitingForDialogue = true;
+                dialogueManager.StartDialogue(introDialogueLines, OnIntroDialogueCompleted);
             }
-
-            // 3. Finalizar la cinemática
-            yield return StartCoroutine(EndCutsceneRoutine());
+            else
+            {
+                StartCoroutine(EndCutsceneRoutine());
+            }
         }
 
-        private IEnumerator TypewriterRoutine(string line)
+        private void OnIntroDialogueCompleted()
         {
-            isTyping = true;
-            if (subtitleText != null) subtitleText.text = "";
-
-            for (int i = 0; i <= line.Length; i++)
+            waitingForDialogue = false;
+            if (!isCutsceneFinished)
             {
-                if (isCutsceneFinished) yield break;
-
-                // Si el jugador presiona Espacio o Clic mientras escribe, completar la frase al instante
-                if (CheckAdvanceInput())
-                {
-                    if (subtitleText != null) subtitleText.text = line;
-                    break;
-                }
-
-                if (subtitleText != null) subtitleText.text = line.Substring(0, i);
-                yield return new WaitForSeconds(typewriterSpeed);
+                StartCoroutine(EndCutsceneRoutine());
             }
-
-            isTyping = false;
         }
 
         /// <summary>
-        /// Salta inmediatamente el monólogo y devuelve el control al jugador.
+        /// Salta inmediatamente la cinemática y devuelve el control al jugador.
         /// </summary>
         public void SkipCutscene()
         {
             if (isCutsceneFinished) return;
             isCutsceneFinished = true;
 
-            if (cutsceneRoutine != null) StopCoroutine(cutsceneRoutine);
+            if (cutsceneRoutine != null)
+            {
+                StopCoroutine(cutsceneRoutine);
+                cutsceneRoutine = null;
+            }
+
+            if (waitingForDialogue && dialogueManager != null && dialogueManager.IsDialogueActive)
+            {
+                waitingForDialogue = false;
+                dialogueManager.EndDialogue();
+            }
+
             StartCoroutine(EndCutsceneRoutine());
         }
 
@@ -295,26 +274,25 @@ namespace Unbreathe.Cutscenes
         {
             isCutsceneFinished = true;
 
-            // Asegurar que el fade negro esté en 0
             if (fadePanelGroup != null)
             {
                 fadePanelGroup.alpha = 0f;
                 fadePanelGroup.blocksRaycasts = false;
+                fadePanelGroup.gameObject.SetActive(false);
             }
 
-            // Desvanecer barras de cine y panel de subtítulos
+            // Desvanecer barras Letterbox suavemente
             float elapsed = 0f;
             float startLetterboxAlpha = letterboxGroup != null ? letterboxGroup.alpha : 1f;
-            float startSubAlpha = subtitleGroup != null ? subtitleGroup.alpha : 1f;
 
             while (elapsed < exitFadeDuration)
             {
                 elapsed += Time.deltaTime;
-                float t = elapsed / exitFadeDuration;
-
-                if (letterboxGroup != null) letterboxGroup.alpha = Mathf.Lerp(startLetterboxAlpha, 0f, t);
-                if (subtitleGroup != null) subtitleGroup.alpha = Mathf.Lerp(startSubAlpha, 0f, t);
-
+                float t = Mathf.Clamp01(elapsed / exitFadeDuration);
+                if (letterboxGroup != null)
+                {
+                    letterboxGroup.alpha = Mathf.Lerp(startLetterboxAlpha, 0f, t);
+                }
                 yield return null;
             }
 
@@ -322,12 +300,6 @@ namespace Unbreathe.Cutscenes
             {
                 letterboxGroup.alpha = 0f;
                 letterboxGroup.gameObject.SetActive(false);
-            }
-
-            if (subtitleGroup != null)
-            {
-                subtitleGroup.alpha = 0f;
-                subtitleGroup.gameObject.SetActive(false);
             }
 
             // Reactivar HUD de cordura
@@ -348,7 +320,7 @@ namespace Unbreathe.Cutscenes
                 playerController.enabled = true;
             }
 
-            // Asignar objetivo inicial
+            // Apuntar ObjectiveIndicator hacia la libreta en la banca
             if (objectiveIndicator != null && initialObjectiveTarget != null)
             {
                 objectiveIndicator.SetObjective(initialObjectiveTarget, initialObjectiveText);

@@ -1,4 +1,7 @@
 using UnityEngine;
+using TMPro;
+using Unbreathe.Cutscenes;
+using Unbreathe.Dialogue;
 using Unbreathe.Physics;
 using Unbreathe.Sanity;
 using Unbreathe.UI;
@@ -10,69 +13,67 @@ using UnityEngine.InputSystem;
 namespace Unbreathe.Interaction
 {
     /// <summary>
-    /// Objeto interactivo de la libreta en la banca (Fase 2).
-    /// Cuenta con una luz cálida suave con pulso diegético, detección robusta por proximidad
-    /// e integración con el sistema oficial IInteractable / InteractionPromptView.
-    /// Al abrirla despliega la interfaz modal de lectura pausando el movimiento y la cordura.
-    /// Al cerrarla, recupera 15 puntos de cordura y actualiza el objetivo en el HUD.
+    /// Objeto interactivo de la libreta en la banca (Magic Book).
+    /// Detecta al jugador por distancia horizontal (XZ <= 3.5m) usando PlayerController3D,
+    /// sin depender de OnTriggerEnter ni del Tag "Player".
+    /// Muestra directamente el aviso [E] Examinar libreta en un Canvas Overlay de alto Sort Order,
+    /// abre el panel de la libreta al pulsar E y encadena las 2 líneas en DialogueManager al cerrar.
     /// </summary>
-    [RequireComponent(typeof(Collider))]
-    public class NotebookInteractable : MonoBehaviour, IInteractable
+    public class NotebookInteractable : MonoBehaviour
     {
-        [Header("Detección de Proximidad")]
-        [Tooltip("Distancia máxima en metros para interactuar con la libreta.")]
-        [SerializeField] private float interactionDistance = 3.2f;
+        [Header("Detección por Distancia Horizontal")]
+        [Tooltip("Distancia horizontal máxima (en metros, plano XZ) para examinar la libreta.")]
+        [SerializeField] private float interactionDistance = 3.5f;
 
         [Header("Luz Guía Diegética")]
-        [Tooltip("Luz puntual cálida que resalta la libreta en medio de la niebla.")]
         [SerializeField] private Light guideLight;
         [SerializeField] private float baseIntensity = 2.0f;
         [SerializeField] private float pulseAmount = 0.5f;
         [SerializeField] private float pulseSpeed = 2.5f;
 
-        [Header("Referencias de Interfaz")]
-        [Tooltip("Panel modal de lectura de la libreta.")]
-        [SerializeField] private NotebookPanelUI notebookPanel;
+        [Header("Aviso de Interacción (PromptCanvas)")]
+        [SerializeField] private GameObject promptRoot;
+        [SerializeField] private TMP_Text promptLabel;
+        [SerializeField] private string promptMessage = "[E] Examinar libreta";
 
-        [Tooltip("Indicador de objetivo del HUD para actualizar el texto al cerrar.")]
+        [Header("Referencias de Interfaz")]
+        [SerializeField] private NotebookPanelUI notebookPanel;
         [SerializeField] private ObjectiveIndicator objectiveIndicator;
 
         [Header("Referencias de Jugador y Sistemas")]
         [SerializeField] private PlayerController3D playerController;
-        [SerializeField] private Transform playerTransform;
         [SerializeField] private SanityManager sanityManager;
+        [SerializeField] private DialogueManager dialogueManager;
+        [SerializeField] private IntroCutsceneManager introCutsceneManager;
+
+        [Header("Flujo Lineal (Post-Lectura)")]
+        [SerializeField] private PhotoFragmentPickup[] photoFragments;
+        [SerializeField] private string nextObjectiveText = "Objetivo: Busca los fragmentos de la foto (0/3)";
+        [SerializeField] private DialogueLine[] postReadLines = new DialogueLine[]
+        {
+            new DialogueLine("Karol", "¿Yo escribí esto?", KarolExpression.Sorprendida),
+            new DialogueLine("Karol", "¿En qué momento terminé así?", KarolExpression.Triste)
+        };
 
         [Header("Ajustes")]
-        [Tooltip("Cantidad de cordura restaurada al leer por primera vez.")]
         [SerializeField] private float sanityRecovery = 15f;
 
-        private bool isPlayerInRange = false;
+        private Transform playerTransform;
+        private bool isShowingPrompt = false;
         private bool isReading = false;
         private bool hasRecoveredSanity = false;
+        private bool hasCompletedFirstRead = false;
 
         private void Awake()
         {
-            // Asegurar que el collider sea Trigger para CharacterController
-            Collider col = GetComponent<Collider>();
-            if (col != null)
-            {
-                col.isTrigger = true;
-            }
-
-            // Rigidbody cinemático según directrices de AGENTS.md
-            Rigidbody rb = GetComponent<Rigidbody>();
-            if (rb == null)
-            {
-                rb = gameObject.AddComponent<Rigidbody>();
-            }
-            rb.isKinematic = true;
-
             ResolveReferences();
+            SetPromptVisible(false);
         }
 
         private void Start()
         {
             ResolveReferences();
+            SetPromptVisible(false);
         }
 
         private void ResolveReferences()
@@ -82,15 +83,9 @@ namespace Unbreathe.Interaction
                 playerController = FindFirstObjectByType<PlayerController3D>();
             }
 
-            if (playerTransform == null && playerController != null)
+            if (playerController != null)
             {
                 playerTransform = playerController.transform;
-            }
-
-            if (playerTransform == null)
-            {
-                var p = GameObject.FindWithTag("Player") ?? GameObject.Find("Player");
-                if (p != null) playerTransform = p.transform;
             }
 
             if (sanityManager == null)
@@ -100,12 +95,31 @@ namespace Unbreathe.Interaction
 
             if (objectiveIndicator == null)
             {
-                objectiveIndicator = FindFirstObjectByType<ObjectiveIndicator>();
+                objectiveIndicator = FindFirstObjectByType<ObjectiveIndicator>(FindObjectsInactive.Include);
             }
 
             if (notebookPanel == null)
             {
-                notebookPanel = FindFirstObjectByType<NotebookPanelUI>();
+                notebookPanel = FindFirstObjectByType<NotebookPanelUI>(FindObjectsInactive.Include);
+            }
+
+            if (dialogueManager == null)
+            {
+                dialogueManager = DialogueManager.Instance;
+                if (dialogueManager == null)
+                {
+                    dialogueManager = FindFirstObjectByType<DialogueManager>();
+                }
+            }
+
+            if (introCutsceneManager == null)
+            {
+                introCutsceneManager = FindFirstObjectByType<IntroCutsceneManager>();
+            }
+
+            if (guideLight == null)
+            {
+                guideLight = GetComponentInChildren<Light>(true);
             }
         }
 
@@ -117,65 +131,94 @@ namespace Unbreathe.Interaction
                 guideLight.intensity = baseIntensity + Mathf.Sin(Time.time * pulseSpeed) * pulseAmount;
             }
 
-            // 2. Detección continua por distancia
-            if (playerTransform == null)
+            if (playerTransform == null) return;
+
+            // 2. Comprobar si alguna cinemática, diálogo o lectura bloquea la interacción
+            bool canInteractNow = CanInteract();
+            if (!canInteractNow)
             {
-                ResolveReferences();
+                if (isShowingPrompt)
+                {
+                    SetPromptVisible(false);
+                }
+                return;
             }
 
-            if (playerTransform != null && !isReading)
+            // 3. Detección por distancia horizontal (plano XZ)
+            Vector3 a = transform.position;
+            Vector3 b = playerTransform.position;
+            float dx = a.x - b.x;
+            float dz = a.z - b.z;
+            bool inRange = (dx * dx + dz * dz) <= (interactionDistance * interactionDistance);
+
+            if (inRange != isShowingPrompt)
             {
-                float dist = Vector3.Distance(transform.position, playerTransform.position);
-                isPlayerInRange = dist <= interactionDistance;
+                SetPromptVisible(inRange);
             }
 
-            // 3. Si el jugador está dentro del rango y no está leyendo, escuchar la tecla 'E'
-            if (isPlayerInRange && !isReading)
+            // 4. Detectar tecla E (compatible con New Input System y Legacy)
+            if (inRange && CheckInteractKeyPressed())
             {
-                bool interactPressed = false;
+                OpenNotebook();
+            }
+        }
 
+        public bool CanInteract()
+        {
+            if (isReading) return false;
+            if (introCutsceneManager != null && !introCutsceneManager.IsCutsceneFinished) return false;
+            if (dialogueManager != null && dialogueManager.IsDialogueActive) return false;
+            if (Unbreathe.Inventory.InventoryManager.Instance != null && Unbreathe.Inventory.InventoryManager.Instance.IsOpen) return false;
+            return true;
+        }
+
+        private bool CheckInteractKeyPressed()
+        {
 #if ENABLE_INPUT_SYSTEM
-                if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
-                {
-                    interactPressed = true;
-                }
+            return Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
 #else
-                if (UnityEngine.Input.GetKeyDown(KeyCode.E))
-                {
-                    interactPressed = true;
-                }
+            return UnityEngine.Input.GetKeyDown(KeyCode.E);
 #endif
+        }
 
-                if (interactPressed)
+        private void SetPromptVisible(bool visible)
+        {
+            isShowingPrompt = visible;
+            if (promptRoot != null)
+            {
+                if (visible && promptLabel != null)
                 {
-                    OpenNotebook();
+                    promptLabel.text = promptMessage;
                 }
+                promptRoot.SetActive(visible);
             }
         }
 
         public void OpenNotebook()
         {
-            if (isReading) return;
+            if (!CanInteract()) return;
+
             isReading = true;
+            SetPromptVisible(false);
 
-            ResolveReferences();
-
-            // Pausar movimiento de Karol
             if (playerController != null)
             {
                 playerController.enabled = false;
             }
 
-            // Pausar decremento de cordura
             if (sanityManager != null)
             {
                 sanityManager.SetAutoDecay(false);
             }
 
-            // Abrir interfaz de lectura
             if (notebookPanel != null)
             {
                 notebookPanel.Open(OnNotebookClosed);
+            }
+            else
+            {
+                Debug.LogWarning("[NotebookInteractable] NotebookPanelUI no asignado.");
+                OnNotebookClosed();
             }
         }
 
@@ -183,35 +226,73 @@ namespace Unbreathe.Interaction
         {
             isReading = false;
 
-            // Devolver control a Karol
+            if (sanityManager != null && !hasRecoveredSanity)
+            {
+                hasRecoveredSanity = true;
+                sanityManager.RecoverSanity(sanityRecovery);
+            }
+
+            // Primera lectura: registrar libreta en inventario, desbloquear fragmentos y lanzar diálogo
+            if (!hasCompletedFirstRead)
+            {
+                hasCompletedFirstRead = true;
+
+                if (Unbreathe.Inventory.InventoryManager.Instance != null)
+                {
+                    Unbreathe.Inventory.InventoryManager.Instance.AddItem(
+                        "libreta_karol",
+                        "LIBRETA DE KAROL",
+                        "LIBRETA DE KAROL — Páginas escritas antes de que el silencio cubriera la calle. Guarda las pistas de lo que ocurrió.",
+                        null
+                    );
+                }
+
+                if (photoFragments != null)
+                {
+                    for (int i = 0; i < photoFragments.Length; i++)
+                    {
+                        if (photoFragments[i] != null)
+                        {
+                            photoFragments[i].Unlock();
+                        }
+                    }
+                }
+
+                if (dialogueManager == null)
+                {
+                    dialogueManager = DialogueManager.Instance;
+                }
+
+                if (dialogueManager != null && postReadLines != null && postReadLines.Length > 0)
+                {
+                    dialogueManager.StartDialogue(postReadLines, OnPostReadDialogueFinished);
+                    return;
+                }
+
+                OnPostReadDialogueFinished();
+            }
+
             if (playerController != null)
             {
                 playerController.enabled = true;
             }
 
-            // Reanudar cordura
             if (sanityManager != null)
             {
                 sanityManager.SetAutoDecay(true);
-
-                // Recuperar 15 puntos de cordura por primera lectura
-                if (!hasRecoveredSanity)
-                {
-                    hasRecoveredSanity = true;
-                    sanityManager.RecoverSanity(sanityRecovery);
-                }
-            }
-
-            // Actualizar objetivo en el HUD
-            if (objectiveIndicator != null)
-            {
-                objectiveIndicator.SetObjective(null, "Objetivo: Explora la calle y busca tus recuerdos (0/3)");
             }
         }
 
-        // Implementación de IInteractable (utilizado por el InteractionPromptView oficial grande)
-        public string GetPromptText() => "[E] Examinar libreta";
-        public bool CanInteract() => !isReading;
-        public void Interact(GameObject interactor) => OpenNotebook();
+        private void OnPostReadDialogueFinished()
+        {
+            if (objectiveIndicator != null)
+            {
+                PhotoFragmentPickup firstPending = PhotoFragmentPickup.GetNextPendingFragment();
+                Transform target = firstPending != null
+                    ? firstPending.transform
+                    : (photoFragments != null && photoFragments.Length > 0 && photoFragments[0] != null ? photoFragments[0].transform : null);
+                objectiveIndicator.SetObjective(target, nextObjectiveText);
+            }
+        }
     }
 }

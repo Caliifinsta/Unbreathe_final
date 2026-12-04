@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Memory_02_Foto
   m_EditorClassIdentifier: Assembly-CSharp::Unbreathe.Memories.MemoryData
   memoryId: memory_foto
-  title: "Fotograf\xEDa rota"
-  photo: {fileID: 0}
+  title: 'Memoria 01: Foto con amigos'
+  photo: {fileID: -1347304269, guid: 9bb64f4642a1a2e46881ad7f28946a50, type: 3}
   flashbackLines:
   - "El rostro est\xE1 borroso, pero recuerdo el calor de ese d\xEDa."
   - No siempre estuve sola en esta calle.

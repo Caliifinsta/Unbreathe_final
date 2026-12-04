@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Unbreathe.Physics;
 
 namespace Unbreathe.Sanity
 {
@@ -47,6 +48,9 @@ namespace Unbreathe.Sanity
         [Tooltip("Capas de colisión consideradas suelo para apoyar la figura.")]
         [SerializeField] private LayerMask groundLayer = ~0;
 
+        [Tooltip("Activar en interiores (ej. El Departamento) para verificar línea de visión y evitar que los maniquíes aparezcan tras paredes.")]
+        [SerializeField] private bool validateLineOfSightForIndoors = false;
+
         [Tooltip("Contenedor opcional en la jerarquía para mantener limpia la escena.")]
         [SerializeField] private Transform apparitionsParent;
 
@@ -54,20 +58,27 @@ namespace Unbreathe.Sanity
         private float spawnTimer = 0f;
         private float despawnTimer = 0f;
 
+        public bool HasActiveApparitions => activeApparitions.Count > 0;
+
+        /// <summary>
+        /// Retira y elimina todas las apariciones activas de Burak Uzun (usado en el desenlace).
+        /// </summary>
+        public void ClearAllApparitions()
+        {
+            for (int i = activeApparitions.Count - 1; i >= 0; i--)
+            {
+                if (activeApparitions[i] != null)
+                {
+                    Destroy(activeApparitions[i].gameObject);
+                }
+            }
+            activeApparitions.Clear();
+            enabled = false;
+        }
+
         private void Awake()
         {
-            if (sanityManager == null)
-            {
-                sanityManager = GetComponent<SanityManager>();
-                if (sanityManager == null) sanityManager = SanityManager.Instance;
-            }
-
-            if (playerTransform == null)
-            {
-                var playerObj = GameObject.FindWithTag("Player");
-                if (playerObj == null) playerObj = GameObject.Find("Player");
-                if (playerObj != null) playerTransform = playerObj.transform;
-            }
+            ResolveReferences();
 
             if (apparitionsParent == null)
             {
@@ -85,6 +96,34 @@ namespace Unbreathe.Sanity
             }
         }
 
+        private void Start()
+        {
+            ResolveReferences();
+        }
+
+        private void ResolveReferences()
+        {
+            if (sanityManager == null)
+            {
+                sanityManager = GetComponent<SanityManager>();
+                if (sanityManager == null) sanityManager = SanityManager.Instance;
+            }
+
+            if (playerTransform == null)
+            {
+                var playerCtrl = FindFirstObjectByType<PlayerController3D>();
+                if (playerCtrl != null)
+                {
+                    playerTransform = playerCtrl.transform;
+                }
+                else
+                {
+                    var playerObj = GameObject.FindWithTag("Player") ?? GameObject.Find("Player");
+                    if (playerObj != null) playerTransform = playerObj.transform;
+                }
+            }
+        }
+
         private void Update()
         {
             if (sanityManager == null)
@@ -93,13 +132,7 @@ namespace Unbreathe.Sanity
                 if (sanityManager == null) return;
             }
 
-            if (playerTransform == null)
-            {
-                var playerObj = GameObject.FindWithTag("Player");
-                if (playerObj == null) playerObj = GameObject.Find("Player");
-                if (playerObj != null) playerTransform = playerObj.transform;
-                else return;
-            }
+            if (playerTransform == null) return;
 
             if (mannequinPrefabs == null || mannequinPrefabs.Length == 0) return;
 
@@ -192,12 +225,36 @@ namespace Unbreathe.Sanity
                 }
 
                 // Raycast vertical para detectar suelo físico real (Regla AGENTS.md: calificar UnityEngine.Physics)
-                Vector3 rayOrigin = candidateHorizontal + Vector3.up * 6f;
+                Vector3 rayOrigin = candidateHorizontal + Vector3.up * (validateLineOfSightForIndoors ? 2.5f : 6f);
                 Vector3 spawnPosition = candidateHorizontal;
 
                 if (UnityEngine.Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, 20f, groundLayer, QueryTriggerInteraction.Ignore))
                 {
                     spawnPosition = hit.point;
+                }
+                else if (validateLineOfSightForIndoors)
+                {
+                    continue;
+                }
+
+                // En interiores: validar que no haya pared entre el jugador y el punto candidato, ni desnivel excesivo
+                if (validateLineOfSightForIndoors)
+                {
+                    if (Mathf.Abs(spawnPosition.y - playerTransform.position.y) > 1.5f)
+                    {
+                        continue;
+                    }
+
+                    Vector3 eyeFrom = playerTransform.position + Vector3.up * 1.2f;
+                    Vector3 eyeTo = spawnPosition + Vector3.up * 1.2f;
+                    if (UnityEngine.Physics.Linecast(eyeFrom, eyeTo, out RaycastHit wallHit, groundLayer, QueryTriggerInteraction.Ignore))
+                    {
+                        // Si el golpe no es el propio Player, hay pared/mueble bloqueando
+                        if (!wallHit.transform.IsChildOf(playerTransform))
+                        {
+                            continue;
+                        }
+                    }
                 }
                 else
                 {

@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Unbreathe.Cutscenes;
 using Unbreathe.Sanity;
 
 namespace Unbreathe.UI
@@ -33,10 +34,16 @@ namespace Unbreathe.UI
         [SerializeField] private float smoothSpeed = 8f;
 
         private SanityManager sanityManager;
+        private IntroCutsceneManager introCutsceneManager;
+        private CanvasGroup barCanvasGroup;
         private float displayedNormalized = 1f;
 
         private void Awake()
         {
+            barCanvasGroup = GetComponent<CanvasGroup>();
+            if (barCanvasGroup == null) barCanvasGroup = gameObject.AddComponent<CanvasGroup>();
+            introCutsceneManager = FindFirstObjectByType<IntroCutsceneManager>();
+
             if (sanitySlider == null) sanitySlider = GetComponentInChildren<Slider>();
             if (fillImage == null && sanitySlider == null)
             {
@@ -57,8 +64,11 @@ namespace Unbreathe.UI
             sanityManager = SanityManager.Instance;
             if (sanityManager == null)
             {
-                var sanityGo = GameObject.Find("SanitySystem");
-                if (sanityGo != null) sanityManager = sanityGo.GetComponent<SanityManager>();
+                sanityManager = GetComponentInParent<SanityManager>();
+            }
+            if (sanityManager == null)
+            {
+                sanityManager = FindFirstObjectByType<SanityManager>();
             }
 
             if (sanityManager != null)
@@ -87,6 +97,12 @@ namespace Unbreathe.UI
                     sanityManager.OnSanityChanged += OnSanityChanged;
                     UpdateDisplayInstant(sanityManager.CurrentSanity, sanityManager.MaxSanity);
                 }
+            }
+
+            if (barCanvasGroup != null)
+            {
+                bool hideForIntro = introCutsceneManager != null && !introCutsceneManager.IsCutsceneFinished;
+                barCanvasGroup.alpha = hideForIntro ? 0f : 1f;
             }
 
             if (sanityManager != null)
