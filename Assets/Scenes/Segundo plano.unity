@@ -1034,8 +1034,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 62349377cadcf2345bc509a5a23c7893, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Unbreathe.Audio.AmbientMusicPlayer
-  ambientTrack: {fileID: 8300000, guid: 3d24c09351090664db0965787ee51c0e, type: 3}
-  targetVolume: 0.25
+  ambientTrack: {fileID: 8300000, guid: 47668d6e921d2f74f81ef025c65eceb1, type: 3}
+  targetVolume: 0.22
   fadeInDuration: 2
 --- !u!82 &158411598
 AudioSource:
@@ -1046,13 +1046,13 @@ AudioSource:
   m_GameObject: {fileID: 158411596}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -4785021641990400958, guid: 69030560b711375428b02dacd4d13e8e, type: 2}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 0}
-  m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Resource: {fileID: 8300000, guid: 47668d6e921d2f74f81ef025c65eceb1, type: 3}
+  m_PlayOnAwake: 0
+  m_Volume: 0
   m_Pitch: 1
-  Loop: 0
+  Loop: 1
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
@@ -4786,6 +4786,7 @@ GameObject:
   m_Component:
   - component: {fileID: 811613573}
   - component: {fileID: 811613572}
+  - component: {fileID: 811613574}
   m_Layer: 0
   m_Name: MemoryStoryboardManager
   m_TagString: Untagged
@@ -4849,6 +4850,11 @@ MonoBehaviour:
   dialogueManager: {fileID: 2051662792}
   objectiveIndicator: {fileID: 819531038}
   albumManager: {fileID: 0}
+  memoryAudioSource: {fileID: 811613574}
+  memoryMusicClip: {fileID: 8300000, guid: 7bd52fd9f5fa8844b86e711cdb0eab34, type: 3}
+  memoryMusicVolume: 0.45
+  musicFadeDuration: 1.2
+  ambientMusicPlayer: {fileID: 158411597}
 --- !u!4 &811613573
 Transform:
   m_ObjectHideFlags: 0
@@ -4864,6 +4870,103 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!82 &811613574
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 811613571}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: -4785021641990400958, guid: 69030560b711375428b02dacd4d13e8e, type: 2}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 8300000, guid: 7bd52fd9f5fa8844b86e711cdb0eab34, type: 3}
+  m_PlayOnAwake: 0
+  m_Volume: 0
+  m_Pitch: 1
+  Loop: 1
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &817079122
 GameObject:
   m_ObjectHideFlags: 0
@@ -7040,10 +7143,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e1b5557a59aa44e4a8f03e28a55fba0d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Unbreathe.Audio.PlayerFootsteps
+  footstepClip: {fileID: 8300000, guid: eef63bc2cb158f149b810f9a644acfb4, type: 3}
   footstepClips: []
   stepInterval: 0.45
-  stepVolume: 0.35
-  pitchVariation: 0.1
+  stepVolume: 0.58
+  minPitch: 0.92
+  maxPitch: 1.08
+  minMoveSpeed: 0.1
 --- !u!82 &1289124050
 AudioSource:
   m_ObjectHideFlags: 0
@@ -7053,13 +7159,13 @@ AudioSource:
   m_GameObject: {fileID: 1289124047}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -930373677390016851, guid: 69030560b711375428b02dacd4d13e8e, type: 2}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 0}
-  m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Resource: {fileID: 8300000, guid: eef63bc2cb158f149b810f9a644acfb4, type: 3}
+  m_PlayOnAwake: 0
+  m_Volume: 0.58
   m_Pitch: 1
-  Loop: 0
+  Loop: 1
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
@@ -7101,7 +7207,7 @@ AudioSource:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0
+      value: 0.25
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -7920,6 +8026,10 @@ PrefabInstance:
     - target: {fileID: 7209486757347892892, guid: bb0e9e8fbccabce42888214203443c14, type: 3}
       propertyPath: minDensity
       value: 0.004
+      objectReference: {fileID: 0}
+    - target: {fileID: 8884075003602040836, guid: bb0e9e8fbccabce42888214203443c14, type: 3}
+      propertyPath: m_AdditionalShaderChannelsFlag
+      value: 25
       objectReference: {fileID: 0}
     - target: {fileID: 9083235456401067156, guid: bb0e9e8fbccabce42888214203443c14, type: 3}
       propertyPath: m_Name
@@ -11801,7 +11911,10 @@ MonoBehaviour:
   indicatorBlinkSpeed: 3.5
   playerController: {fileID: 1289124048}
   sanityManager: {fileID: 0}
-  narrativeAudioSource: {fileID: 0}
+  narrativeAudioSource: {fileID: 2051662793}
+  dialogueTypeClip: {fileID: 8300000, guid: 65534ca211b64cc4eba451d500a351ed, type: 3}
+  dialogueTypeVolume: 0.4
+  blipCharInterval: 2
 --- !u!82 &2051662793
 AudioSource:
   m_ObjectHideFlags: 0
@@ -11811,11 +11924,11 @@ AudioSource:
   m_GameObject: {fileID: 2051662791}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -930373677390016851, guid: 69030560b711375428b02dacd4d13e8e, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
-  m_PlayOnAwake: 1
-  m_Volume: 1
+  m_PlayOnAwake: 0
+  m_Volume: 0.4
   m_Pitch: 1
   Loop: 0
   Mute: 0

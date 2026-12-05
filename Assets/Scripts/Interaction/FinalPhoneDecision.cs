@@ -164,6 +164,7 @@ namespace Unbreathe.Interaction
         {
             if (!CanInteract()) return;
 
+            Unbreathe.Audio.SFXManager.PlayPickup();
             isDecisionOpen = true;
             SetPromptVisible(false);
 

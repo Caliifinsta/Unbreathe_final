@@ -172,6 +172,7 @@ namespace Unbreathe.UI
             if (currentPage < pageContents.Length - 1)
             {
                 currentPage++;
+                Unbreathe.Audio.SFXManager.PlayPageTurn();
                 UpdatePageDisplay();
             }
             else
