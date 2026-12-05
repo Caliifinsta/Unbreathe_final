@@ -3,6 +3,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Unbreathe.Audio;
 using Unbreathe.Dialogue;
 using Unbreathe.Physics;
 using Unbreathe.Sanity;
@@ -72,8 +73,17 @@ namespace Unbreathe.Memories
         [SerializeField] private ObjectiveIndicator objectiveIndicator;
         [SerializeField] private MemoryAlbumManager albumManager;
 
+        [Header("Música de Recuerdos")]
+        [SerializeField] private AudioSource memoryAudioSource;
+        [SerializeField] private AudioClip memoryMusicClip;
+        [Range(0f, 1f)]
+        [SerializeField] private float memoryMusicVolume = 0.45f;
+        [SerializeField] private float musicFadeDuration = 1.2f;
+        [SerializeField] private AmbientMusicPlayer ambientMusicPlayer;
+
         private bool isPlaying = false;
         private Coroutine playRoutine;
+        private Coroutine memoryMusicFadeRoutine;
         private Action onCustomCompleteCallback;
 
         public bool IsPlaying => isPlaying;
@@ -110,6 +120,22 @@ namespace Unbreathe.Memories
                 storyboardRoot.SetActive(false);
             }
 
+            if (memoryAudioSource == null)
+            {
+                memoryAudioSource = GetComponent<AudioSource>();
+            }
+            if (memoryAudioSource != null)
+            {
+                memoryAudioSource.loop = true;
+                memoryAudioSource.playOnAwake = false;
+                memoryAudioSource.spatialBlend = 0f;
+                memoryAudioSource.volume = 0f;
+                if (memoryMusicClip != null)
+                {
+                    memoryAudioSource.clip = memoryMusicClip;
+                }
+            }
+
             ResolveReferences();
         }
 
@@ -125,6 +151,7 @@ namespace Unbreathe.Memories
             if (dialogueManager == null) dialogueManager = DialogueManager.Instance ?? FindFirstObjectByType<DialogueManager>();
             if (objectiveIndicator == null) objectiveIndicator = FindFirstObjectByType<ObjectiveIndicator>(FindObjectsInactive.Include);
             if (albumManager == null) albumManager = MemoryAlbumManager.Instance ?? FindFirstObjectByType<MemoryAlbumManager>();
+            if (ambientMusicPlayer == null) ambientMusicPlayer = FindFirstObjectByType<AmbientMusicPlayer>();
             if (exitDoorTarget == null)
             {
                 var door = GameObject.Find("Puerta_Transicion_SegundoPlano");
@@ -147,6 +174,9 @@ namespace Unbreathe.Memories
         private IEnumerator StoryboardSequenceRoutine()
         {
             isPlaying = true;
+
+            // Transición musical: bajar música de fondo y subir Musica de Recuerdos
+            BeginMemoryMusicTransition();
 
             // 1. Pausar jugador y bajada de cordura
             if (playerController != null) playerController.enabled = false;
@@ -253,7 +283,8 @@ namespace Unbreathe.Memories
                 yield return null;
             }
 
-            // 4. Cerrar visor con Fade Out suave
+            // 4. Cerrar visor con Fade Out suave y restaurar música ambiental de la escena
+            EndMemoryMusicTransition();
             yield return StartCoroutine(FadeCanvasGroup(rootCanvasGroup, 1f, 0f, fadeDuration));
             if (rootCanvasGroup != null) rootCanvasGroup.blocksRaycasts = false;
             if (storyboardRoot != null) storyboardRoot.SetActive(false);
@@ -314,6 +345,83 @@ namespace Unbreathe.Memories
             {
                 objectiveIndicator.SetObjective(exitDoorTarget, finalObjectiveText);
             }
+        }
+
+        private void BeginMemoryMusicTransition()
+        {
+            if (ambientMusicPlayer != null)
+            {
+                ambientMusicPlayer.FadeOut(musicFadeDuration);
+            }
+
+            if (memoryAudioSource != null)
+            {
+                if (memoryMusicClip != null && memoryAudioSource.clip != memoryMusicClip)
+                {
+                    memoryAudioSource.clip = memoryMusicClip;
+                }
+
+                if (memoryAudioSource.clip != null)
+                {
+                    memoryAudioSource.loop = true;
+                    if (!memoryAudioSource.isPlaying)
+                    {
+                        memoryAudioSource.volume = 0f;
+                        memoryAudioSource.Play();
+                    }
+                    StartMemoryAudioFade(memoryMusicVolume, musicFadeDuration, false);
+                }
+            }
+        }
+
+        private void EndMemoryMusicTransition()
+        {
+            if (memoryAudioSource != null && memoryAudioSource.isPlaying)
+            {
+                StartMemoryAudioFade(0f, musicFadeDuration, true);
+            }
+
+            if (ambientMusicPlayer != null)
+            {
+                ambientMusicPlayer.RestoreVolume(musicFadeDuration);
+            }
+        }
+
+        private void StartMemoryAudioFade(float targetVolume, float duration, bool stopWhenZero)
+        {
+            if (memoryMusicFadeRoutine != null)
+            {
+                StopCoroutine(memoryMusicFadeRoutine);
+            }
+            memoryMusicFadeRoutine = StartCoroutine(FadeMemoryAudioRoutine(targetVolume, duration, stopWhenZero));
+        }
+
+        private IEnumerator FadeMemoryAudioRoutine(float targetVolume, float duration, bool stopWhenZero)
+        {
+            if (memoryAudioSource == null)
+            {
+                memoryMusicFadeRoutine = null;
+                yield break;
+            }
+
+            float startVol = memoryAudioSource.volume;
+            if (duration > 0f)
+            {
+                float elapsed = 0f;
+                while (elapsed < duration)
+                {
+                    elapsed += Time.deltaTime;
+                    memoryAudioSource.volume = Mathf.Lerp(startVol, targetVolume, Mathf.Clamp01(elapsed / duration));
+                    yield return null;
+                }
+            }
+
+            memoryAudioSource.volume = targetVolume;
+            if (stopWhenZero && targetVolume <= 0.001f)
+            {
+                memoryAudioSource.Stop();
+            }
+            memoryMusicFadeRoutine = null;
         }
 
         private IEnumerator FadeCanvasGroup(CanvasGroup group, float from, float to, float duration)

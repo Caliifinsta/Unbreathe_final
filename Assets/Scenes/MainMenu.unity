@@ -2035,11 +2035,11 @@ AudioSource:
   m_GameObject: {fileID: 1063364558}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -4785021641990400958, guid: 69030560b711375428b02dacd4d13e8e, type: 2}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 3d24c09351090664db0965787ee51c0e, type: 3}
+  m_Resource: {fileID: 8300000, guid: ce7b43d3ce1552945a1bc07a351e6d92, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 0.7
+  m_Volume: 0.5
   m_Pitch: 1
   Loop: 1
   Mute: 0
