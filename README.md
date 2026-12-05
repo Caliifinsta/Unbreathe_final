@@ -20,7 +20,7 @@ Presentación de nuestro juego
 
 ## 📖 Sobre el juego
 
-**[NOMBRE DEL JUEGO]** es una experiencia 3D de exploración narrativa, sin combates, donde el jugador acompaña a **Karol** a través de un mundo que parece vacío y apagado. Poco a poco, al encontrar objetos, fotografías fragmentadas y recuerdos, se reconstruye su historia y el escenario cambia con ella.
+UNBREATH es una experiencia 3D de exploración narrativa, sin combates, donde el jugador acompaña a **Karol** a través de un mundo que parece vacío y apagado. Poco a poco, al encontrar objetos, fotografías fragmentadas y recuerdos, se reconstruye su historia y el escenario cambia con ella.
 
 La tensión no nace de enemigos, sino de lo que se explora y de lo que se descubre.
 
