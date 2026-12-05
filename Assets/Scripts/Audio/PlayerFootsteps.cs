@@ -1,122 +1,187 @@
+using System;
 using UnityEngine;
+using Unbreathe.Cutscenes;
+using Unbreathe.Dialogue;
+using Unbreathe.Inventory;
+using Unbreathe.Memories;
 using Unbreathe.Physics;
+using Unbreathe.UI;
 
 namespace Unbreathe.Audio
 {
     /// <summary>
     /// Sistema de audio diegético de pasos para Karol en UNBREATHE.
-    /// Cumple las directrices de AGENTS.md:
-    /// - Almacena referencias en caché en Awake().
-    /// - Prohibido GetComponent() o Find() en Update().
-    /// - Soporta clips de audio personalizados y genera un sonido sutil procedimental si no hay clips asignados.
+    /// Soporta clips continuos (> 1.5s, reproducidos en bucle con pausa automática al detenerse
+    /// o durante diálogos/cinemáticas/inventario) y clips cortos de un solo paso con PlayOneShot.
+    /// Cumple AGENTS.md: referencias cacheadas en Awake(), cero GetComponent() o Find() en Update().
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     [DisallowMultipleComponent]
     public class PlayerFootsteps : MonoBehaviour
     {
-        [Header("Efectos de Sonido")]
-        [Tooltip("Lista de clips de audio para los pasos. Si está vacía, se generará un sonido diegético procedural.")]
+        [Header("Efecto de Sonido de Pasos")]
+        [Tooltip("Clip principal de pasos (Assets/Musica/Pasos).")]
+        [SerializeField] private AudioClip footstepClip;
+
+        [Tooltip("Lista opcional de clips cortos (respaldo si footstepClip no está asignado).")]
         [SerializeField] private AudioClip[] footstepClips;
 
         [Header("Configuración de Pasos")]
-        [Tooltip("Intervalo de tiempo entre cada paso al caminar.")]
+        [Tooltip("Intervalo entre pasos para clips cortos (<= 1.5s).")]
         [SerializeField] private float stepInterval = 0.45f;
 
         [Range(0.05f, 1f)]
-        [SerializeField] private float stepVolume = 0.35f;
+        [SerializeField] private float stepVolume = 0.58f;
 
-        [Tooltip("Variación de tono aleatoria para mayor realismo y evitar repetición mecánica.")]
-        [SerializeField] private float pitchVariation = 0.1f;
+        [Tooltip("Rango de pitch para clips cortos (0.92 a 1.08).")]
+        [SerializeField] private float minPitch = 0.92f;
+        [SerializeField] private float maxPitch = 1.08f;
+
+        [Tooltip("Velocidad horizontal mínima para considerar que el personaje camina.")]
+        [SerializeField] private float minMoveSpeed = 0.1f;
 
         // Referencias cacheadas en Awake()
         private PlayerMovementController movementController;
         private PlayerController3D playerController3D;
         private AudioSource audioSource;
+        private IntroCutsceneManager introCutsceneManager;
+        private NotebookPanelUI notebookPanel;
+        private SimpleDocumentModalUI[] documentModals = Array.Empty<SimpleDocumentModalUI>();
 
         private float stepTimer = 0f;
-        private AudioClip proceduralStepClip;
+        private bool useContinuousLoop = false;
 
         private void Awake()
         {
-            // Regla AGENTS.md: Almacenar referencias en caché en Awake()
             movementController = GetComponent<PlayerMovementController>();
             playerController3D = GetComponent<PlayerController3D>();
             audioSource = GetComponent<AudioSource>();
 
-            audioSource.playOnAwake = false;
-            audioSource.spatialBlend = 0.3f; // Audio semi-posicional diegético
+            introCutsceneManager = FindFirstObjectByType<IntroCutsceneManager>();
+            notebookPanel = FindFirstObjectByType<NotebookPanelUI>(FindObjectsInactive.Include);
+            documentModals = FindObjectsByType<SimpleDocumentModalUI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 
-            // Generar clip sutil de respaldo procedimental en memoria por si no hay clips asignados
-            GenerateProceduralStepClip();
+            if (footstepClip == null && footstepClips != null && footstepClips.Length > 0)
+            {
+                footstepClip = footstepClips[0];
+            }
+
+            audioSource.playOnAwake = false;
+            audioSource.spatialBlend = 0.25f;
+            audioSource.volume = stepVolume;
+
+            if (footstepClip != null && footstepClip.length > 1.5f)
+            {
+                useContinuousLoop = true;
+                audioSource.clip = footstepClip;
+                audioSource.loop = true;
+                audioSource.pitch = 1f;
+            }
+            else
+            {
+                useContinuousLoop = false;
+                audioSource.loop = false;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (audioSource != null && audioSource.isPlaying)
+            {
+                audioSource.Stop();
+            }
         }
 
         private void Update()
         {
             if (audioSource == null) return;
 
-            bool isMoving = (playerController3D != null && playerController3D.IsMoving) ||
-                            (movementController != null && movementController.IsMoving);
+            bool blocked = IsMovementBlockedByUIOrNarrative();
             bool isGrounded = (playerController3D != null && playerController3D.IsGrounded) ||
                               (movementController != null && movementController.IsGrounded);
 
-            // Verificar si el personaje está en movimiento en el suelo
-            if (isMoving && isGrounded)
+            float horizontalSpeed = 0f;
+            if (playerController3D != null && playerController3D.enabled)
             {
-                stepTimer += Time.deltaTime;
+                horizontalSpeed = playerController3D.HorizontalVelocity.magnitude;
+            }
+            else if (movementController != null && movementController.enabled)
+            {
+                Vector3 vel = movementController.Velocity;
+                horizontalSpeed = new Vector2(vel.x, vel.z).magnitude;
+            }
 
-                if (stepTimer >= stepInterval)
+            bool isWalking = !blocked && isGrounded && horizontalSpeed > minMoveSpeed;
+
+            if (useContinuousLoop)
+            {
+                if (isWalking)
                 {
-                    PlayFootstep();
-                    stepTimer = 0f;
+                    if (!audioSource.isPlaying)
+                    {
+                        audioSource.volume = stepVolume;
+                        audioSource.Play();
+                    }
+                }
+                else
+                {
+                    if (audioSource.isPlaying)
+                    {
+                        audioSource.Pause();
+                    }
                 }
             }
             else
             {
-                // Resetear temporizador para que el primer paso suene apenas empiece a caminar
-                stepTimer = stepInterval * 0.7f;
+                if (isWalking)
+                {
+                    stepTimer += Time.deltaTime;
+                    if (stepTimer >= stepInterval)
+                    {
+                        PlayShortFootstep();
+                        stepTimer = 0f;
+                    }
+                }
+                else
+                {
+                    stepTimer = stepInterval * 0.7f;
+                }
             }
         }
 
-        private void PlayFootstep()
+        private bool IsMovementBlockedByUIOrNarrative()
         {
-            AudioClip clipToPlay = null;
+            if (playerController3D != null && !playerController3D.enabled) return true;
+            if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive) return true;
+            if (InventoryManager.Instance != null && InventoryManager.Instance.IsOpen) return true;
+            if (MemoryStoryboardPlayer.Instance != null && MemoryStoryboardPlayer.Instance.IsPlaying) return true;
+            if (introCutsceneManager != null && !introCutsceneManager.IsCutsceneFinished) return true;
+            if (notebookPanel != null && notebookPanel.IsOpen) return true;
 
-            if (footstepClips != null && footstepClips.Length > 0)
+            if (documentModals != null)
             {
-                int index = Random.Range(0, footstepClips.Length);
-                clipToPlay = footstepClips[index];
+                for (int i = 0; i < documentModals.Length; i++)
+                {
+                    if (documentModals[i] != null && documentModals[i].IsOpen) return true;
+                }
             }
-            else
+
+            return false;
+        }
+
+        private void PlayShortFootstep()
+        {
+            AudioClip clipToPlay = footstepClip;
+            if (clipToPlay == null && footstepClips != null && footstepClips.Length > 0)
             {
-                clipToPlay = proceduralStepClip;
+                clipToPlay = footstepClips[UnityEngine.Random.Range(0, footstepClips.Length)];
             }
 
             if (clipToPlay != null)
             {
-                audioSource.pitch = 1.0f + Random.Range(-pitchVariation, pitchVariation);
-                audioSource.PlayOneShot(clipToPlay, stepVolume * Random.Range(0.85f, 1.05f));
+                audioSource.pitch = UnityEngine.Random.Range(minPitch, maxPitch);
+                audioSource.PlayOneShot(clipToPlay, stepVolume);
             }
-        }
-
-        private void GenerateProceduralStepClip()
-        {
-            // Sonido de paso sutil (impacto sordo de baja frecuencia tipo asfalto/madera)
-            int sampleRate = 44100;
-            float duration = 0.08f;
-            int totalSamples = (int)(sampleRate * duration);
-            float[] samples = new float[totalSamples];
-
-            for (int i = 0; i < totalSamples; i++)
-            {
-                float t = (float)i / totalSamples;
-                float envelope = Mathf.Exp(-t * 28f);
-                float wave = Mathf.Sin(2f * Mathf.PI * 110f * t) * 0.6f + Mathf.Sin(2f * Mathf.PI * 65f * t) * 0.4f;
-                float noise = (Random.value * 2f - 1f) * 0.15f;
-                samples[i] = (wave + noise) * envelope;
-            }
-
-            proceduralStepClip = AudioClip.Create("ProceduralFootstep", totalSamples, 1, sampleRate, false);
-            proceduralStepClip.SetData(samples, 0);
         }
     }
 }

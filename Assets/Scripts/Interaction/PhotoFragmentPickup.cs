@@ -193,6 +193,7 @@ namespace Unbreathe.Interaction
         {
             if (!CanInteract()) return;
 
+            Unbreathe.Audio.SFXManager.PlayPickup();
             isCollected = true;
             collectedCount++;
             SetPromptVisible(false);

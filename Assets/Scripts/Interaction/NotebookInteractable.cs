@@ -198,6 +198,7 @@ namespace Unbreathe.Interaction
         {
             if (!CanInteract()) return;
 
+            Unbreathe.Audio.SFXManager.PlayPickup();
             isReading = true;
             SetPromptVisible(false);
 
