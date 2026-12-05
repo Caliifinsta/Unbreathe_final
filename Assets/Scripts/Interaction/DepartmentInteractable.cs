@@ -140,6 +140,7 @@ namespace Unbreathe.Interaction
         public void TriggerInteraction()
         {
             if (!CanInteract()) return;
+            Unbreathe.Audio.SFXManager.PlayPickup();
             if (oneShot)
             {
                 hasInteracted = true;

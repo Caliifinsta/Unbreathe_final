@@ -7143,10 +7143,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e1b5557a59aa44e4a8f03e28a55fba0d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Unbreathe.Audio.PlayerFootsteps
+  footstepClip: {fileID: 8300000, guid: eef63bc2cb158f149b810f9a644acfb4, type: 3}
   footstepClips: []
   stepInterval: 0.45
-  stepVolume: 0.35
-  pitchVariation: 0.1
+  stepVolume: 0.58
+  minPitch: 0.92
+  maxPitch: 1.08
+  minMoveSpeed: 0.1
 --- !u!82 &1289124050
 AudioSource:
   m_ObjectHideFlags: 0
@@ -7156,13 +7159,13 @@ AudioSource:
   m_GameObject: {fileID: 1289124047}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -930373677390016851, guid: 69030560b711375428b02dacd4d13e8e, type: 2}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 0}
-  m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Resource: {fileID: 8300000, guid: eef63bc2cb158f149b810f9a644acfb4, type: 3}
+  m_PlayOnAwake: 0
+  m_Volume: 0.58
   m_Pitch: 1
-  Loop: 0
+  Loop: 1
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
@@ -7204,7 +7207,7 @@ AudioSource:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0
+      value: 0.25
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -11908,7 +11911,10 @@ MonoBehaviour:
   indicatorBlinkSpeed: 3.5
   playerController: {fileID: 1289124048}
   sanityManager: {fileID: 0}
-  narrativeAudioSource: {fileID: 0}
+  narrativeAudioSource: {fileID: 2051662793}
+  dialogueTypeClip: {fileID: 8300000, guid: 65534ca211b64cc4eba451d500a351ed, type: 3}
+  dialogueTypeVolume: 0.4
+  blipCharInterval: 2
 --- !u!82 &2051662793
 AudioSource:
   m_ObjectHideFlags: 0
@@ -11918,11 +11924,11 @@ AudioSource:
   m_GameObject: {fileID: 2051662791}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -930373677390016851, guid: 69030560b711375428b02dacd4d13e8e, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
-  m_PlayOnAwake: 1
-  m_Volume: 1
+  m_PlayOnAwake: 0
+  m_Volume: 0.4
   m_Pitch: 1
   Loop: 0
   Mute: 0

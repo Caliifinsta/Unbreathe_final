@@ -51,6 +51,12 @@ namespace Unbreathe.Dialogue
 
         [Header("Audio Diegético Narrativo")]
         [SerializeField] private AudioSource narrativeAudioSource;
+        [Tooltip("Efecto de sonido para la máquina de escribir de diálogos (Assets/Musica/Dialogue Sound Effect).")]
+        [SerializeField] private AudioClip dialogueTypeClip;
+        [Range(0f, 1f)]
+        [SerializeField] private float dialogueTypeVolume = 0.4f;
+        [Tooltip("Para clips cortos (< 0.5s), reproducir cada N caracteres visibles.")]
+        [SerializeField] private int blipCharInterval = 2;
 
         private readonly Queue<DialogueLine> dialogueQueue = new Queue<DialogueLine>();
         private DialogueLine currentLine;
@@ -83,6 +89,10 @@ namespace Unbreathe.Dialogue
             if (narrativeAudioSource == null)
             {
                 narrativeAudioSource = GetComponent<AudioSource>();
+            }
+            if (narrativeAudioSource != null)
+            {
+                narrativeAudioSource.playOnAwake = false;
             }
 
             CacheSystemReferences();
@@ -241,19 +251,48 @@ namespace Unbreathe.Dialogue
         {
             isTyping = true;
 
+            bool hasCustomVoice = currentLine != null && currentLine.voiceAudio != null;
+            bool useContinuousTypeAudio = !hasCustomVoice && narrativeAudioSource != null && dialogueTypeClip != null && dialogueTypeClip.length > 0.5f;
+            bool useBlipTypeAudio = !hasCustomVoice && narrativeAudioSource != null && dialogueTypeClip != null && dialogueTypeClip.length <= 0.5f;
+
+            if (useContinuousTypeAudio && !string.IsNullOrEmpty(fullText))
+            {
+                narrativeAudioSource.Stop();
+                narrativeAudioSource.clip = dialogueTypeClip;
+                narrativeAudioSource.loop = true;
+                narrativeAudioSource.volume = dialogueTypeVolume;
+                narrativeAudioSource.pitch = 1f;
+                narrativeAudioSource.Play();
+            }
+
             if (dialogueBodyText != null)
             {
                 dialogueBodyText.text = fullText;
                 dialogueBodyText.maxVisibleCharacters = 0;
 
                 int totalChars = fullText.Length;
+                int visibleNonSpaceCount = 0;
                 for (int i = 1; i <= totalChars; i++)
                 {
                     dialogueBodyText.maxVisibleCharacters = i;
+                    if (useBlipTypeAudio && !char.IsWhiteSpace(fullText[i - 1]))
+                    {
+                        visibleNonSpaceCount++;
+                        if (visibleNonSpaceCount % Mathf.Max(1, blipCharInterval) == 1)
+                        {
+                            narrativeAudioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+                            narrativeAudioSource.PlayOneShot(dialogueTypeClip, dialogueTypeVolume);
+                        }
+                    }
                     yield return new WaitForSeconds(typewriterSpeed);
                 }
 
                 dialogueBodyText.maxVisibleCharacters = int.MaxValue;
+            }
+
+            if (useContinuousTypeAudio)
+            {
+                StopTypewriterAudio();
             }
 
             isTyping = false;
@@ -268,6 +307,8 @@ namespace Unbreathe.Dialogue
                 typewriterCoroutine = null;
             }
 
+            StopTypewriterAudio();
+
             if (dialogueBodyText != null && currentLine != null)
             {
                 dialogueBodyText.text = currentLine.message ?? string.Empty;
@@ -275,6 +316,23 @@ namespace Unbreathe.Dialogue
             }
 
             isTyping = false;
+        }
+
+        private void StopTypewriterAudio()
+        {
+            if (narrativeAudioSource != null && narrativeAudioSource.clip == dialogueTypeClip)
+            {
+                if (narrativeAudioSource.isPlaying)
+                {
+                    narrativeAudioSource.Stop();
+                }
+                narrativeAudioSource.loop = false;
+            }
+        }
+
+        private void OnDisable()
+        {
+            StopTypewriterAudio();
         }
 
         public void EndDialogue()

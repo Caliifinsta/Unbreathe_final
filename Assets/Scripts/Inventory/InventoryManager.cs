@@ -87,6 +87,13 @@ namespace Unbreathe.Inventory
         [SerializeField] private GameObject toastRoot;
         [SerializeField] private TMP_Text toastText;
 
+        [Header("Audio de Inventario (SFX)")]
+        [SerializeField] private AudioSource sfxAudioSource;
+        [SerializeField] private AudioClip openInventoryClip;
+        [SerializeField] private AudioClip pageTurnClip;
+        [Range(0f, 1f)]
+        [SerializeField] private float sfxVolume = 0.7f;
+
         [Header("Datos del Álbum Iniciales (Pág. 1: Escenario 1 | Pág. 2: Escenario 2)")]
         [SerializeField] private List<AlbumMemoryEntry> memories = new List<AlbumMemoryEntry>
         {
@@ -140,6 +147,16 @@ namespace Unbreathe.Inventory
             if (toastRoot != null)
             {
                 toastRoot.SetActive(false);
+            }
+
+            if (sfxAudioSource == null)
+            {
+                sfxAudioSource = GetComponent<AudioSource>();
+            }
+            if (sfxAudioSource != null)
+            {
+                sfxAudioSource.playOnAwake = false;
+                sfxAudioSource.spatialBlend = 0f;
             }
 
             BindSlotButtons();
@@ -296,6 +313,7 @@ namespace Unbreathe.Inventory
             Cursor.visible = true;
 
             if (inventoryRoot != null) inventoryRoot.SetActive(true);
+            PlayInventorySfx(openInventoryClip);
             RefreshUI();
         }
 
@@ -305,6 +323,7 @@ namespace Unbreathe.Inventory
             isOpen = false;
 
             if (inventoryRoot != null) inventoryRoot.SetActive(false);
+            PlayInventorySfx(openInventoryClip);
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -429,7 +448,12 @@ namespace Unbreathe.Inventory
 
         public void SelectItem(int index)
         {
-            selectedItemIndex = (index < 0 || index >= items.Count) ? -1 : index;
+            int nextIndex = (index < 0 || index >= items.Count) ? -1 : index;
+            if (nextIndex != selectedItemIndex && nextIndex >= 0)
+            {
+                PlayInventorySfx(pageTurnClip);
+            }
+            selectedItemIndex = nextIndex;
             RefreshLeftPage();
         }
 
@@ -507,6 +531,7 @@ namespace Unbreathe.Inventory
             if (currentAlbumPage > 0)
             {
                 currentAlbumPage--;
+                PlayInventorySfx(pageTurnClip);
                 RefreshRightPage();
             }
         }
@@ -518,7 +543,21 @@ namespace Unbreathe.Inventory
             if (currentAlbumPage < maxPage)
             {
                 currentAlbumPage++;
+                PlayInventorySfx(pageTurnClip);
                 RefreshRightPage();
+            }
+        }
+
+        public void PlayPageTurnSfx()
+        {
+            PlayInventorySfx(pageTurnClip);
+        }
+
+        private void PlayInventorySfx(AudioClip clip)
+        {
+            if (sfxAudioSource != null && clip != null)
+            {
+                sfxAudioSource.PlayOneShot(clip, sfxVolume);
             }
         }
 
