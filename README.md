@@ -2,7 +2,7 @@ Presentación de nuestro juego
 
 <div align="center">
 
-# 🕯️ [UNBREATH]
+# 🕯️ UNBREATH
 
 ### Una aventura de exploración y misterio sobre el silencio de la depresión
 
